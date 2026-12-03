@@ -1,0 +1,3385 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>NeuroQuest Brasil — A Casa das Eras da IA</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&family=Inter:wght@500;700;800&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #1f140d;
+      font-family: 'Inter', sans-serif;
+    }
+    .pixel-font { font-family: 'Press Start 2P', monospace; }
+    .vt-font { font-family: 'VT323', monospace; }
+
+    /* Moldura estilo Stardew Valley (madeira e pergaminho) */
+    .sdv-panel {
+      background: linear-gradient(180deg, #fcecd2 0%, #f3d5a5 100%);
+      border: 4px solid #4a2511;
+      box-shadow:
+        inset 0 0 0 3px #d99b52,
+        0 6px 0 #2b1408,
+        0 10px 20px rgba(0, 0, 0, 0.55);
+      border-radius: 14px;
+      color: #2b1810;
+    }
+    .sdv-wood {
+      background: linear-gradient(180deg, #8c4a27 0%, #693317 100%);
+      border: 3px solid #2b1408;
+      box-shadow: inset 0 2px 0 #b5693e, 0 4px 0 #2b1408;
+      color: #fff7e6;
+      border-radius: 12px;
+    }
+    .sdv-btn {
+      transition: transform 0.08s ease, filter 0.12s ease;
+      box-shadow: 0 3px 0 #2b1810;
+    }
+    .sdv-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #2b1810;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      image-rendering: pixelated;
+    }
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-4px); }
+    }
+    .float-anim { animation: floatSlow 2.2s ease-in-out infinite; }
+  </style>
+</head>
+<body class="relative w-full h-full overflow-hidden">
+
+  <!-- Canvas Principal do Jogo -->
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- HUD Superior -->
+  <div id="hud-top" class="hidden fixed top-2 left-2 right-2 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+    <div class="sdv-wood px-3 py-1.5 flex items-center gap-2.5 pointer-events-auto">
+      <span id="hud-location" class="pixel-font text-[10px] sm:text-xs text-[#fde047]">🏡 Sítio da IA</span>
+      <span class="text-xs opacity-70">|</span>
+      <span id="hud-era" class="text-xs sm:text-sm font-bold text-[#ffedd5]">Explore o quintal ou entre na cabana</span>
+    </div>
+
+    <div class="flex items-center gap-1.5 sm:gap-2 pointer-events-auto">
+      <div class="sdv-wood px-2.5 py-1.5 flex items-center gap-2 text-xs font-extrabold">
+        <span class="text-[#4ade80]">⭐ <span id="hud-xp">0</span> XP</span>
+        <span class="opacity-50">•</span>
+        <span class="text-[#38bdf8]">Salas: <span id="hud-progress">0/6</span></span>
+      </div>
+      <button onclick="toggleSound()" id="btn-sound" class="sdv-wood px-2.5 py-1.5 text-xs font-bold cursor-pointer hover:brightness-110" title="Ativar/Desativar Som">
+        🔊
+      </button>
+      <button onclick="openApiModal()" class="sdv-wood px-2.5 py-1.5 text-xs font-bold text-[#7dd3fc] cursor-pointer hover:brightness-110">
+        📡 API (<span id="hud-api-count">0</span>)
+      </button>
+    </div>
+  </div>
+
+  <!-- Dica Flutuante de Ação -->
+  <div id="action-hint" class="hidden fixed bottom-24 sm:bottom-6 left-1/2 -translate-x-1/2 z-20 pointer-events-none">
+    <div class="sdv-wood px-4 py-1.5 text-xs sm:text-sm font-bold text-center text-[#fef08a] whitespace-nowrap">
+      [E] ou toque para interagir • [Espaço] Pular
+    </div>
+  </div>
+
+  <!-- Controles Touch para Mobile / Tablet -->
+  <div id="mobile-controls" class="hidden fixed bottom-3 left-3 right-3 z-20 flex items-end justify-between pointer-events-none sm:opacity-85">
+    <!-- D-Pad -->
+    <div class="grid grid-cols-3 gap-1 w-32 h-32 pointer-events-auto">
+      <div></div>
+      <button onpointerdown="setTouch('up', true)" onpointerup="setTouch('up', false)" onpointerleave="setTouch('up', false)"
+        class="sdv-wood flex items-center justify-center text-base font-bold active:brightness-125">▲</button>
+      <div></div>
+      <button onpointerdown="setTouch('left', true)" onpointerup="setTouch('left', false)" onpointerleave="setTouch('left', false)"
+        class="sdv-wood flex items-center justify-center text-base font-bold active:brightness-125">◀</button>
+      <div class="sdv-wood opacity-40"></div>
+      <button onpointerdown="setTouch('right', true)" onpointerup="setTouch('right', false)" onpointerleave="setTouch('right', false)"
+        class="sdv-wood flex items-center justify-center text-base font-bold active:brightness-125">▶</button>
+      <div></div>
+      <button onpointerdown="setTouch('down', true)" onpointerup="setTouch('down', false)" onpointerleave="setTouch('down', false)"
+        class="sdv-wood flex items-center justify-center text-base font-bold active:brightness-125">▼</button>
+      <div></div>
+    </div>
+
+    <!-- Botões Pular e Interagir -->
+    <div class="flex items-center gap-2 pointer-events-auto">
+      <button onclick="triggerJump()" class="sdv-btn px-4 py-3.5 rounded-2xl bg-[#38bdf8] border-3 border-[#2b1810] font-extrabold text-xs text-[#0f172a]">
+        🦘 Pular
+      </button>
+      <button onclick="triggerInteract()" class="sdv-btn px-4 py-3.5 rounded-2xl bg-[#4ade80] border-3 border-[#2b1810] font-extrabold text-xs text-[#142918]">
+        💬 Falar / Usar
+      </button>
+    </div>
+  </div>
+
+  <!-- Tela Inicial (Overlay) -->
+  <div id="title-overlay" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-black/55 backdrop-blur-[2px]">
+    <div class="sdv-panel max-w-lg w-full p-6 sm:p-7 text-center">
+      <div class="inline-block px-3 py-1 rounded-full bg-[#1b365d] text-[#7dd3fc] text-xs font-extrabold tracking-wide mb-3">
+        MUSEU GAMIFICADO • EIXO INTELIGÊNCIA ARTIFICIAL
+      </div>
+      <h1 class="pixel-font text-base sm:text-xl text-[#4a2511] leading-relaxed mb-2">
+        NeuroQuest Brasil
+      </h1>
+      <p class="vt-font text-2xl sm:text-3xl text-[#7c2d12] font-bold mb-4">
+        A Casa das Eras da Inteligência Artificial
+      </p>
+      <p class="text-xs sm:text-sm text-[#3f2312] leading-relaxed mb-5">
+        Explore o <strong>Sítio da Computação</strong>, nade no lago com o patinho, converse com os guardiões das
+        <strong>5 eras históricas da IA</strong> + a <strong>6ª sala especial do Brasil</strong>, atravesse as pontes de parkour e vença os desafios!
+      </p>
+
+      <div class="grid grid-cols-2 gap-2 text-left text-xs bg-[#f7dfb9] p-3 rounded-xl border-2 border-[#c98849] mb-5">
+        <div><strong>🕹️ Mover:</strong> WASD, Setas ou clique</div>
+        <div><strong>🦘 Pular:</strong> Espaço ou botão Pular</div>
+        <div><strong>💬 Conversar:</strong> Tecla E ou toque no NPC</div>
+        <div><strong>🏊 Nadar:</strong> Entre direto no lago azul!</div>
+      </div>
+
+      <button onclick="startGame()" class="sdv-btn w-full py-3.5 rounded-xl bg-[#22c55e] hover:bg-[#16a34a] border-3 border-[#2b1810] pixel-font text-xs sm:text-sm text-white cursor-pointer">
+        ▶ INICIAR AVENTURA
+      </button>
+      <p class="text-[11px] text-[#6b3e21] mt-3 font-semibold">
+        Projeto Integrador 2026/2 • Vitor Inácio Prudente & Guilherme Costa
+      </p>
+    </div>
+  </div>
+
+  <!-- Caixa de Diálogo Estilo Stardew Valley -->
+  <div id="dialogue-box" class="hidden fixed bottom-3 sm:bottom-5 left-1/2 -translate-x-1/2 z-30 w-[95%] max-w-2xl">
+    <div class="sdv-panel p-4 sm:p-5">
+      <div class="flex flex-col sm:flex-row gap-3 sm:gap-4 items-start">
+        <!-- Retrato Pixel Art -->
+        <div class="flex sm:flex-col items-center gap-2.5 shrink-0">
+          <canvas id="portraitCanvas" width="76" height="76" class="w-16 h-16 sm:w-20 sm:h-20 rounded-xl border-3 border-[#4a2511] bg-[#fde68a]"></canvas>
+          <div class="text-left sm:text-center">
+            <div id="dlg-npc-name" class="font-extrabold text-xs sm:text-sm text-[#4a2511]">Guardiao</div>
+            <div id="dlg-npc-role" class="text-[11px] font-bold text-[#9a3412]">Era da IA</div>
+          </div>
+        </div>
+
+        <!-- Texto e Opções de Resposta -->
+        <div class="flex-1 w-full">
+          <div id="dlg-text" class="vt-font text-xl sm:text-2xl leading-snug text-[#2b1810] min-h-[76px] mb-3"></div>
+          <div id="dlg-choices" class="flex flex-col gap-2"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal dos 6 Minigames das Portas -->
+  <div id="minigame-modal" class="hidden fixed inset-0 z-30 flex items-center justify-center p-3 sm:p-4 bg-black/65 backdrop-blur-[2px]">
+    <div class="sdv-panel max-w-xl w-full p-5 sm:p-6">
+      <div class="flex items-center justify-between gap-2 mb-2">
+        <span id="mg-badge" class="px-2.5 py-1 rounded-lg bg-[#1b365d] text-[#7dd3fc] text-xs font-extrabold">DESAFIO DA PORTA</span>
+        <button onclick="closeMinigame()" class="px-2.5 py-1 rounded-lg bg-[#ef4444] text-white text-xs font-bold border-2 border-[#2b1810] cursor-pointer">✕ Sair</button>
+      </div>
+      <h2 id="mg-title" class="pixel-font text-xs sm:text-sm text-[#4a2511] leading-relaxed mb-1.5">Desafio</h2>
+      <p id="mg-desc" class="text-xs sm:text-sm text-[#3f2312] mb-4"></p>
+
+      <div id="mg-body" class="bg-[#fff8eb] border-2 border-[#c98849] rounded-xl p-4 mb-3"></div>
+      <div id="mg-feedback" class="hidden text-xs sm:text-sm font-bold p-3 rounded-xl border-2 mb-2"></div>
+    </div>
+  </div>
+
+  <!-- Modal de Vitória & Certificado Final -->
+  <div id="victory-modal" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+    <div class="sdv-panel max-w-lg w-full p-6 text-center">
+      <div class="text-4xl mb-2">🏆🇧🇷</div>
+      <h2 class="pixel-font text-sm sm:text-base text-[#14532d] leading-relaxed mb-2">
+        JORNADA CONCLUÍDA!
+      </h2>
+      <p class="text-xs sm:text-sm text-[#3f2312] mb-4">
+        Você explorou todas as <strong>5 eras históricas da Inteligência Artificial</strong> e completou a <strong>Sala Especial do Brasil</strong>, dominando do neurônio de McCulloch-Pitts ao modelo brasileiro <strong>Sabiá</strong>!
+      </p>
+      <div class="bg-[#fff8eb] border-2 border-[#c98849] rounded-xl p-3.5 text-left text-xs space-y-1.5 mb-5">
+        <div><strong>Pontuação Final:</strong> <span id="vic-xp" class="text-[#15803d] font-extrabold">0 XP</span></div>
+        <div><strong>Salas & Desafios:</strong> 6 / 6 Concluídos</div>
+        <div><strong>Complexidade APA:</strong> O(b^d) → A* • Backprop • SVM • Self-Attention O(n²)</div>
+        <div><strong>Autores do Projeto:</strong> Vitor Inácio Prudente & Guilherme Costa</div>
+      </div>
+      <div class="flex flex-col sm:flex-row gap-2.5">
+        <button onclick="openApiModal()" class="sdv-btn flex-1 py-3 rounded-xl bg-[#0284c7] text-white font-bold text-xs border-2 border-[#2b1810] cursor-pointer">
+          📡 Ver Log da API REST
+        </button>
+        <button onclick="restartGame()" class="sdv-btn flex-1 py-3 rounded-xl bg-[#22c55e] text-white font-bold text-xs border-2 border-[#2b1810] cursor-pointer">
+          🔄 Jogar Novamente
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal de Telemetria API REST (Spring Boot Analytics) -->
+  <div id="api-modal" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/70">
+    <div class="sdv-panel max-w-xl w-full p-5">
+      <div class="flex items-center justify-between mb-2">
+        <h3 class="font-extrabold text-sm sm:text-base text-[#1b365d]">📡 Telemetria REST — POST /api/v1/interacoes</h3>
+        <button onclick="closeApiModal()" class="px-2.5 py-1 rounded-lg bg-[#ef4444] text-white text-xs font-bold border-2 border-[#2b1810] cursor-pointer">✕</button>
+      </div>
+      <p class="text-xs text-[#4a2511] mb-3">
+        Cada conversa com NPC, salto no parkour e desafio vencido gera um registro JSON para o back-end Spring Boot (Construção de Software II):
+      </p>
+      <pre id="api-log-box" class="bg-[#0f172a] text-[#4ade80] text-[11px] p-3 rounded-xl max-h-60 overflow-y-auto font-mono mb-3"></pre>
+      <div class="flex justify-end gap-2">
+        <button onclick="copyApiLogs()" id="btn-copy-api" class="sdv-btn px-3.5 py-2 rounded-lg bg-[#38bdf8] text-[#0f172a] font-bold text-xs border-2 border-[#2b1810] cursor-pointer">
+          📋 Copiar JSON
+        </button>
+        <button onclick="closeApiModal()" class="sdv-btn px-3.5 py-2 rounded-lg bg-[#e2e8f0] text-[#1e293b] font-bold text-xs border-2 border-[#2b1810] cursor-pointer">
+          Fechar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. ÁUDIO PROCEDURAL 16-BIT (PASSOS GRAMA/MADEIRA/PEDRA, PORTA, PULO, NADO)
+    // =========================================================================
+    let audioCtx = null;
+    let soundMuted = false;
+    let bgmInterval = null;
+
+    function initAudio() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) audioCtx = new AudioContextClass();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+      if (!bgmInterval) {
+        const melody = [261.63, 329.63, 392.00, 523.25, 392.00, 329.63, 293.66, 392.00];
+        let idx = 0;
+        bgmInterval = setInterval(() => {
+          if (!soundMuted && audioCtx && state.screen !== 'title' && !state.dialogue.open) {
+            playTone(melody[idx % melody.length], 0.22, 'triangle', 0.016, 0);
+            idx++;
+          }
+        }, 520);
+      }
+    }
+
+    function toggleSound() {
+      soundMuted = !soundMuted;
+      document.getElementById('btn-sound').textContent = soundMuted ? '🔇' : '🔊';
+    }
+
+    function playTone(freq, duration, type = 'sine', volume = 0.05, delay = 0) {
+      if (soundMuted || !audioCtx) return;
+      const now = audioCtx.currentTime + delay;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(volume, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + duration);
+    }
+
+    function playNoiseBurst(filterFreq, q, duration, volume) {
+      if (soundMuted || !audioCtx) return;
+      const bufferSize = Math.floor(audioCtx.sampleRate * duration);
+      const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+
+      const noise = audioCtx.createBufferSource();
+      noise.buffer = buffer;
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.value = filterFreq;
+      filter.Q.value = q;
+
+      const gain = audioCtx.createGain();
+      const now = audioCtx.currentTime;
+      gain.gain.setValueAtTime(volume, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(audioCtx.destination);
+      noise.start(now);
+    }
+
+    function playFootstep(surface) {
+      if (surface === 'wood') {
+        playTone(135 + Math.random() * 20, 0.055, 'triangle', 0.055);
+        playNoiseBurst(420, 2.2, 0.04, 0.05);
+      } else if (surface === 'stone') {
+        playTone(310 + Math.random() * 40, 0.04, 'square', 0.025);
+        playNoiseBurst(1250, 3.0, 0.035, 0.05);
+      } else {
+        playNoiseBurst(1600 + Math.random() * 400, 1.4, 0.055, 0.055);
+      }
+    }
+
+    function playJumpSound() {
+      if (soundMuted || !audioCtx) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(210, now);
+      osc.frequency.exponentialRampToValueAtTime(520, now + 0.16);
+      gain.gain.setValueAtTime(0.06, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.18);
+    }
+
+    function playDoorOpenSound() {
+      playTone(180, 0.09, 'square', 0.045, 0);
+      playTone(130, 0.16, 'sawtooth', 0.04, 0.07);
+      playTone(290, 0.12, 'triangle', 0.045, 0.15);
+    }
+
+    function playLockedDoorSound() {
+      playTone(130, 0.08, 'square', 0.05, 0);
+      playTone(105, 0.10, 'square', 0.05, 0.09);
+    }
+
+    function playUnlockChime() {
+      playTone(523.25, 0.11, 'triangle', 0.06, 0);
+      playTone(659.25, 0.11, 'triangle', 0.06, 0.09);
+      playTone(783.99, 0.18, 'triangle', 0.07, 0.18);
+    }
+
+    function playSplashSound() {
+      playNoiseBurst(520, 1.2, 0.22, 0.22);
+      playTone(190, 0.16, 'sine', 0.07, 0.04);
+    }
+
+    function playSwimStrokeSound() {
+      playNoiseBurst(780 + Math.random() * 220, 1.5, 0.09, 0.06);
+      playTone(240 + Math.random() * 35, 0.06, 'sine', 0.03, 0);
+    }
+
+    function playQuackSound() {
+      if (soundMuted || !audioCtx) return;
+      playTone(420, 0.09, 'sawtooth', 0.045, 0);
+      playTone(340, 0.11, 'sawtooth', 0.04, 0.07);
+    }
+
+    function playBlip() {
+      playTone(540 + Math.random() * 90, 0.055, 'square', 0.03);
+    }
+
+    // =========================================================================
+    // 2. TEXTURAS PROCEDURAIS PIXEL-ART (ESTILO STARDEW VALLEY)
+    // =========================================================================
+    const textures = {};
+
+    function createPatternCanvas(size, drawFn) {
+      const c = document.createElement('canvas');
+      c.width = size;
+      c.height = size;
+      const g = c.getContext('2d');
+      drawFn(g, size);
+      return c;
+    }
+
+    function buildProceduralTextures() {
+      textures.grass = createPatternCanvas(64, (g, s) => {
+        g.fillStyle = '#5da130';
+        g.fillRect(0, 0, s, s);
+        g.fillStyle = '#6ab338';
+        g.fillRect(4, 6, 12, 8);
+        g.fillRect(36, 38, 14, 10);
+        g.fillStyle = '#4e8a26';
+        g.fillRect(22, 16, 10, 8);
+        g.fillRect(48, 8, 10, 8);
+        g.fillStyle = '#3f731c';
+        [[8, 14], [28, 30], [50, 48], [16, 52], [44, 20]].forEach(([x, y]) => {
+          g.fillRect(x, y, 2, 5);
+          g.fillRect(x + 3, y + 1, 2, 4);
+        });
+        g.fillStyle = '#fef08a';
+        g.fillRect(14, 24, 3, 3);
+        g.fillStyle = '#ffffff';
+        g.fillRect(46, 54, 3, 3);
+      });
+
+      textures.dirt = createPatternCanvas(64, (g, s) => {
+        g.fillStyle = '#c98a4b';
+        g.fillRect(0, 0, s, s);
+        g.fillStyle = '#b8783b';
+        g.fillRect(6, 10, 14, 8);
+        g.fillRect(34, 40, 16, 10);
+        g.fillStyle = '#d89b5c';
+        g.fillRect(26, 14, 12, 6);
+        g.fillRect(10, 46, 12, 6);
+        g.fillStyle = '#8c5828';
+        g.fillRect(18, 28, 4, 3);
+        g.fillRect(50, 22, 5, 3);
+        g.fillRect(40, 56, 4, 3);
+      });
+
+      textures.woodFloor = createPatternCanvas(64, (g, s) => {
+        g.fillStyle = '#b97438';
+        g.fillRect(0, 0, s, s);
+        g.fillStyle = '#c88244';
+        g.fillRect(0, 2, s, 13);
+        g.fillRect(0, 34, s, 13);
+        g.fillStyle = '#7c4419';
+        g.fillRect(0, 0, s, 2);
+        g.fillRect(0, 16, s, 2);
+        g.fillRect(0, 32, s, 2);
+        g.fillRect(0, 48, s, 2);
+        g.fillRect(32, 0, 2, 16);
+        g.fillRect(12, 16, 2, 16);
+        g.fillRect(46, 32, 2, 16);
+        g.fillRect(22, 48, 2, 16);
+        g.fillStyle = '#4a2511';
+        g.fillRect(4, 6, 2, 2);
+        g.fillRect(28, 6, 2, 2);
+        g.fillRect(16, 22, 2, 2);
+        g.fillRect(50, 38, 2, 2);
+      });
+
+      textures.roof = createPatternCanvas(32, (g, s) => {
+        g.fillStyle = '#c83e2b';
+        g.fillRect(0, 0, s, s);
+        g.fillStyle = '#e0533c';
+        g.fillRect(2, 2, 12, 10);
+        g.fillRect(18, 18, 12, 10);
+        g.fillStyle = '#8f2416';
+        g.fillRect(0, 14, s, 2);
+        g.fillRect(0, 30, s, 2);
+        g.fillRect(15, 0, 2, 16);
+        g.fillRect(30, 16, 2, 16);
+      });
+    }
+
+    // =========================================================================
+    // 3. ESTADO GLOBAL DO JOGO E DADOS DAS 6 SALAS (5 ERAS + BRASIL)
+    // =========================================================================
+    const COLS = 16;
+    const ROWS = 11;
+    const ROOM_COLS = 12;
+    const ROOM_ROWS = 9;
+
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    let tileSize = 48;
+    let offsetX = 0;
+    let offsetY = 0;
+
+    const state = {
+      screen: 'title',
+      roomIndex: 0,
+      completedRooms: [false, false, false, false, false, false],
+      xp: 0,
+      npcTalked: false,
+      doorUnlocked: false,
+      doorShakeTimer: 0,
+      keys: {},
+      touch: { up: false, down: false, left: false, right: false },
+      autoTarget: null,
+      player: { x: 5.5, y: 8.5, z: 0, vz: 0, coyote: 0, dir: 'up', frame: 0, moving: false, swimming: false },
+      playerBubble: { text: '', timer: 0 },
+      duck: { x: 11.8, y: 9.35, dir: 1, quackTimer: 0 },
+      parkour: {
+        fromIdx: 0,
+        toIdx: 1,
+        platforms: [],
+        crystals: []
+      },
+      dialogue: {
+        open: false,
+        npcObj: null,
+        step: 0,
+        isRepeatBlock: false,
+        fullText: '',
+        shownChars: 0,
+        timer: 0,
+        blipCount: 0
+      },
+      mg: {},
+      apiLogs: [],
+      sessionId: 'SES-' + Math.random().toString(36).substring(2, 8).toUpperCase(),
+      leaves: Array.from({ length: 42 }, () => ({
+        x: Math.random() * 16,
+        y: Math.random() * 11,
+        vx: 0.25 + Math.random() * 0.35,
+        vy: 0.18 + Math.random() * 0.25,
+        phase: Math.random() * Math.PI * 2,
+        color: ['#f97316', '#facc15', '#84cc16', '#ef4444'][Math.floor(Math.random() * 4)]
+      })),
+      fireflies: Array.from({ length: 18 }, () => ({
+        x: Math.random() * 16,
+        y: Math.random() * 11,
+        phase: Math.random() * Math.PI * 2
+      })),
+      dustMotes: Array.from({ length: 24 }, () => ({
+        x: Math.random() * 12,
+        y: Math.random() * 9,
+        phase: Math.random() * Math.PI * 2
+      })),
+      stepDust: [],
+      sparkles: []
+    };
+
+    const EXTERIOR_TREES = [
+      { x: 0.9, y: 1.3 },
+      { x: 2.3, y: 2.1 },
+      { x: 0.8, y: 4.4 },
+      { x: 2.2, y: 6.4 },
+      { x: 1.0, y: 8.9 },
+      { x: 3.1, y: 9.6 },
+      { x: 14.7, y: 1.5 },
+      { x: 15.1, y: 4.3 },
+      { x: 14.8, y: 6.6 }
+    ];
+
+    const PARKOUR_TREES = [
+      { x: 0.85, y: 1.3 },
+      { x: 1.55, y: 2.7 },
+      { x: 0.75, y: 7.9 },
+      { x: 1.5, y: 9.4 },
+      { x: COLS - 0.85, y: 1.4 },
+      { x: COLS - 1.5, y: 2.6 },
+      { x: COLS - 1.55, y: 8.0 },
+      { x: COLS - 0.8, y: 9.5 }
+    ];
+
+    const EXTERIOR_NPC = {
+      name: 'Guia Gui',
+      role: 'Anfitrião do Sítio da IA',
+      x: 7.4,
+      y: 6.4,
+      hair: '#78350f',
+      hairStyle: 'parted',
+      outfit: 'scarf',
+      shirt: '#15803d',
+      acc: '#facc15',
+      eyeColor: '#1e3a8a',
+      glasses: false,
+      completed: false,
+      completedText: 'Você já entendeu tudo sobre o Sítio! Aproveite o lago para nadar com o patinho ou entre na cabana de telhado vermelho!',
+      conversation: [
+        {
+          npc: 'Olá, viajante! Bem-vindo ao Sítio da Computação! Aqui temos um computador retrô no quintal, um lago ótimo para nadar com o patinho e a cabana com as 6 eras da IA.',
+          choices: [
+            { label: 'Como funciona a Casa das Eras?', next: 1 },
+            { label: 'Quero saber as regras do jogo!', next: 1 }
+          ]
+        },
+        {
+          npc: 'São 6 salas ligadas por pontes de parkour! Converse com cada guardião até entender a história, vença o desafio da porta e chegue à Sala Especial do Brasil. Entendeu?',
+          choices: [
+            { label: '✅ Sim, entendi!', next: -1 },
+            { label: '🔄 Não, explica de novo!', next: 0 }
+          ]
+        }
+      ]
+    };
+
+    const ROOMS = [
+      {
+        id: 1,
+        era: 'Era 1 • Antes de 1950',
+        title: 'Primórdios da Lógica',
+        artifact: 'Neurônio de McCulloch-Pitts (1943)',
+        carpetColor: '#2563eb',
+        npc: {
+          name: 'Prof. Boole & Turing',
+          role: 'Guardião dos Primórdios',
+          x: 3.4,
+          y: 4.5,
+          hair: '#475569',
+          hairStyle: 'parted',
+          outfit: 'vest',
+          shirt: '#e2e8f0',
+          acc: '#1e3a8a',
+          eyeColor: '#1e3a8a',
+          glasses: true,
+          completed: false,
+          completedText: 'Já conversamos sobre os Primórdios da IA! Não precisamos repetir — a Porta 1 já está destrancada ali em cima.',
+          conversation: [
+            {
+              npc: 'Bem-vindo aos Primórdios! Antes de 1950, George Boole criou a lógica binária, Alan Turing formalizou a computabilidade (1936) e McCulloch & Pitts criaram o 1º neurônio artificial (1943).',
+              choices: [
+                { label: 'Como isso funciona na matemática?', next: 1 },
+                { label: 'Continuar explicação', next: 1 }
+              ]
+            },
+            {
+              npc: 'Um neurônio artificial soma entradas binárias (0 ou 1) e só dispara se atingir um limiar (threshold). Destranquei a porta para você decodificar a fita da Máquina de Turing. Entendeu?',
+              choices: [
+                { label: '✅ Sim, entendi!', next: -1 },
+                { label: '🔄 Não, explica de novo!', next: 0 }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        id: 2,
+        era: 'Era 2 • 1950 a 1970',
+        title: 'Fundação e Busca Heurística',
+        artifact: 'Grafo do Algoritmo A* (1968)',
+        carpetColor: '#059669',
+        npc: {
+          name: 'Dra. Grace & McCarthy',
+          role: 'Guardiã de Dartmouth',
+          x: 3.4,
+          y: 4.5,
+          hair: '#991b1b',
+          hairStyle: 'bun',
+          outfit: 'labcoat',
+          shirt: '#0284c7',
+          acc: '#059669',
+          eyeColor: '#065f46',
+          glasses: true,
+          completed: false,
+          completedText: 'Você já aprendeu sobre a Fundação da IA! Siga para a Porta 2 destrancada para testar o labirinto A*.',
+          conversation: [
+            {
+              npc: 'Na Conferência de Dartmouth (1956) nasceu o nome Inteligência Artificial! Mas buscas cegas como BFS tinham complexidade exponencial O(b^d) e estouravam a memória dos primeiros computadores.',
+              choices: [
+                { label: 'Como resolveram a explosão combinatória?', next: 1 },
+                { label: 'Continuar explicação', next: 1 }
+              ]
+            },
+            {
+              npc: 'Em 1968 surgiu o algoritmo A*, que usa uma heurística de distância f(n) = g(n) + h(n) para ir direto ao alvo sem esgotar a memória! Entendeu?',
+              choices: [
+                { label: '✅ Sim, entendi!', next: -1 },
+                { label: '🔄 Não, explica de novo!', next: 0 }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        id: 3,
+        era: 'Era 3 • 1970 a 1990',
+        title: 'Invernos da IA e Backpropagation',
+        artifact: 'Patinho Feio (USP 1972) & MLP',
+        carpetColor: '#d97706',
+        npc: {
+          name: 'Eng. Hinton & Zuffo',
+          role: 'Guardião do Conexionismo',
+          x: 3.4,
+          y: 4.5,
+          hair: '#713f12',
+          hairStyle: 'curly',
+          outfit: 'vest',
+          shirt: '#fef3c7',
+          acc: '#b45309',
+          eyeColor: '#451a03',
+          glasses: false,
+          completed: false,
+          completedText: 'Já concluímos nossa conversa sobre Redes Neurais e o Patinho Feio! A Porta 3 já está aberta para você.',
+          conversation: [
+            {
+              npc: 'Entre 1970 e 1990, sistemas especialistas baseados em regras manuais enfrentaram os "Invernos da IA" por não conseguirem aprender sozinhos com dados.',
+              choices: [
+                { label: 'O que mudou em 1986 e no Brasil?', next: 1 },
+                { label: 'Continuar explicação', next: 1 }
+              ]
+            },
+            {
+              npc: 'O Backpropagation (1986) permitiu ajustar pesos das camadas ocultas usando a regra da cadeia! E no Brasil tivemos o famoso computador Patinho Feio na USP (1972). Entendeu?',
+              choices: [
+                { label: '✅ Sim, entendi!', next: -1 },
+                { label: '🔄 Não, explica de novo!', next: 0 }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        id: 4,
+        era: 'Era 4 • 1990 a 2010',
+        title: 'Internet, SVM e PLN em Português',
+        artifact: 'Corpus NILC (USP São Carlos)',
+        carpetColor: '#7c3aed',
+        npc: {
+          name: 'Profa. Maria das Graças',
+          role: 'Guardiã da Era dos Dados',
+          x: 3.4,
+          y: 4.5,
+          hair: '#1e1b4b',
+          hairStyle: 'ponytail',
+          outfit: 'labcoat',
+          shirt: '#7c3aed',
+          acc: '#c084fc',
+          eyeColor: '#1e3a8a',
+          glasses: true,
+          completed: false,
+          completedText: 'Já revisamos a Era dos Dados e o NILC! Não precisa repetir — entre na Porta 4 destrancada.',
+          conversation: [
+            {
+              npc: 'Com a expansão da Internet (1990–2010), o Deep Blue venceu Kasparov (1997) com poda Alfa-Beta e algoritmos estatísticos como SVM passaram a classificar grandes volumes de texto.',
+              choices: [
+                { label: 'E o português entrou nessa era?', next: 1 },
+                { label: 'Continuar explicação', next: 1 }
+              ]
+            },
+            {
+              npc: 'Sim! Em 1993 nasceu o NILC na USP São Carlos, criando corpora essenciais da língua portuguesa, enquanto classificadores SVM separavam dados em fronteiras. Entendeu?',
+              choices: [
+                { label: '✅ Sim, entendi!', next: -1 },
+                { label: '🔄 Não, explica de novo!', next: 0 }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        id: 5,
+        era: 'Era 5 • 2010 ao Presente',
+        title: 'Deep Learning e Transformers',
+        artifact: 'Matriz Self-Attention O(n²)',
+        carpetColor: '#0891b2',
+        npc: {
+          name: 'Arquiteto Vaswani',
+          role: 'Guardião da Era Generativa',
+          x: 3.4,
+          y: 4.5,
+          hair: '#0f172a',
+          hairStyle: 'parted',
+          outfit: 'scarf',
+          shirt: '#0369a1',
+          acc: '#38bdf8',
+          eyeColor: '#1e293b',
+          glasses: false,
+          completed: false,
+          completedText: 'Tudo certo sobre Transformers e Self-Attention! A Porta 5 está liberada para você.',
+          conversation: [
+            {
+              npc: 'De 2010 para cá, GPUs massivamente paralelas impulsionaram o Deep Learning e, em 2017, a arquitetura Transformer revolucionou a IA com o mecanismo de Self-Attention.',
+              choices: [
+                { label: 'Qual o custo algorítmico da atenção?', next: 1 },
+                { label: 'Continuar explicação', next: 1 }
+              ]
+            },
+            {
+              npc: 'Cada palavra compara sua relevância com todas as outras da frase, gerando complexidade quadrática O(n²). Entendeu?',
+              choices: [
+                { label: '✅ Sim, entendi!', next: -1 },
+                { label: '🔄 Não, explica de novo!', next: 0 }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        id: 6,
+        era: 'Sala 6 • Especial Brasil',
+        title: 'Protagonismo Brasileiro na IA',
+        artifact: 'Supercomputador Santos Dumont & LLM Sabiá',
+        carpetColor: '#16a34a',
+        npc: {
+          name: 'Cientista Santos & Sabiá',
+          role: 'Guardiã da Ciência Nacional',
+          x: 3.4,
+          y: 4.5,
+          hair: '#14532d',
+          hairStyle: 'bun',
+          outfit: 'overalls',
+          shirt: '#facc15',
+          acc: '#22c55e',
+          eyeColor: '#065f46',
+          glasses: false,
+          completed: false,
+          completedText: 'Você já ouviu toda a história da IA no Brasil! Entre na Porta 6 para concluir sua jornada.',
+          conversation: [
+            {
+              npc: 'Parabéns por chegar à Sala Especial do Brasil! Nossa história vai do Univac-120 no IBGE (1957) e o computador Patinho Feio na USP (1972) até a fundação da SBC (1978).',
+              choices: [
+                { label: 'E o que o Brasil faz hoje em IA?', next: 1 },
+                { label: 'Continuar explicação', next: 1 }
+              ]
+            },
+            {
+              npc: 'Hoje temos o supercomputador Santos Dumont (LNCC), o centro C4AI, a rede IARA e modelos de linguagem em português como o Sabiá! Entendeu?',
+              choices: [
+                { label: '✅ Sim, entendi!', next: -1 },
+                { label: '🔄 Não, explica de novo!', next: 0 }
+              ]
+            }
+          ]
+        }
+      }
+    ];
+
+    // =========================================================================
+    // 4. TELEMETRIA REST (SIMULAÇÃO SPRING BOOT ANALYTICS)
+    // =========================================================================
+    function recordApi(periodo, tipoEvento, acertou, detalhes = {}) {
+      const payload = {
+        sessaoId: state.sessionId,
+        periodoHistorico: periodo,
+        eixoTematico: 'INTELIGENCIA_ARTIFICIAL',
+        abordagem: 'MUSEU_GAMIFICADO',
+        tipoEvento,
+        acertou,
+        pontuacaoAtual: state.xp,
+        detalhes,
+        dataHora: new Date().toISOString()
+      };
+      state.apiLogs.unshift(payload);
+      document.getElementById('hud-api-count').textContent = state.apiLogs.length;
+    }
+
+    function openApiModal() {
+      document.getElementById('api-log-box').textContent = JSON.stringify(state.apiLogs, null, 2);
+      document.getElementById('api-modal').classList.remove('hidden');
+    }
+
+    function closeApiModal() {
+      document.getElementById('api-modal').classList.add('hidden');
+    }
+
+    function copyApiLogs() {
+      const text = JSON.stringify(state.apiLogs, null, 2);
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      const btn = document.getElementById('btn-copy-api');
+      btn.textContent = '✅ Copiado!';
+      setTimeout(() => (btn.textContent = '📋 Copiar JSON'), 1800);
+    }
+
+    // =========================================================================
+    // 5. REDIMENSIONAMENTO, NAVEGAÇÃO ENTRE CENÁRIOS E HUD
+    // =========================================================================
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      const gCols = state.screen === 'room' ? ROOM_COLS : COLS;
+      const gRows = state.screen === 'room' ? ROOM_ROWS : ROWS;
+      tileSize = Math.floor(Math.min(canvas.width / gCols, canvas.height / gRows));
+      tileSize = Math.max(32, tileSize);
+      offsetX = Math.floor((canvas.width - gCols * tileSize) / 2);
+      offsetY = Math.floor((canvas.height - gRows * tileSize) / 2);
+    }
+    window.addEventListener('resize', resizeCanvas);
+
+    function updateHud() {
+      const done = state.completedRooms.filter(Boolean).length;
+      document.getElementById('hud-xp').textContent = state.xp;
+      document.getElementById('hud-progress').textContent = `${done}/6`;
+
+      if (state.screen === 'exterior') {
+        document.getElementById('hud-location').textContent = '🏡 Sítio da IA';
+        document.getElementById('hud-era').textContent = 'Converse com Guia Gui, nade no lago ou entre na cabana';
+      } else if (state.screen === 'parkour') {
+        document.getElementById('hud-location').textContent = `🌉 Ponte Era ${state.parkour.fromIdx + 1} → ${state.parkour.toIdx + 1}`;
+        document.getElementById('hud-era').textContent = 'Pule pelas pedras e balsas até a margem direita!';
+      } else if (state.screen === 'room') {
+        const room = ROOMS[state.roomIndex];
+        document.getElementById('hud-location').textContent = `🚪 Sala ${room.id}/6`;
+        document.getElementById('hud-era').textContent = `${room.era} • ${state.doorUnlocked ? '🔓 Porta Aberta!' : '🔒 Fale com o guardião'}`;
+      }
+    }
+
+    function startGame() {
+      initAudio();
+      document.getElementById('title-overlay').classList.add('hidden');
+      document.getElementById('hud-top').classList.remove('hidden');
+      document.getElementById('action-hint').classList.remove('hidden');
+      document.getElementById('mobile-controls').classList.remove('hidden');
+      enterExterior(5.5, 8.5);
+      recordApi(0, 'INICIOU_SESSAO_MUSEU', true, { jogo: 'NeuroQuest Brasil' });
+    }
+
+    function enterExterior(px = 11.0, py = 5.4) {
+      state.screen = 'exterior';
+      state.player.x = px;
+      state.player.y = py;
+      state.player.z = 0;
+      state.player.vz = 0;
+      state.player.swimming = false;
+      state.autoTarget = null;
+      state.touch = { up: false, down: false, left: false, right: false };
+      resizeCanvas();
+      updateHud();
+    }
+
+    function enterRoom(idx) {
+      const safeIdx = Math.max(0, Math.min(ROOMS.length - 1, idx));
+      state.screen = 'room';
+      state.roomIndex = safeIdx;
+      const room = ROOMS[safeIdx];
+      state.npcTalked = Boolean(room.npc.completed);
+      state.doorUnlocked = Boolean(room.npc.completed);
+      state.player.x = 6.0;
+      state.player.y = 6.45;
+      state.player.z = 0;
+      state.player.vz = 0;
+      state.player.swimming = false;
+      state.player.dir = 'up';
+      state.autoTarget = null;
+      state.touch = { up: false, down: false, left: false, right: false };
+      state.playerBubble = { text: `🚪 Sala ${room.id}/6 • ${room.era}`, timer: 2.4 };
+      resizeCanvas();
+      updateHud();
+      recordApi(room.id, 'ENTROU_SALA', true, { era: room.era, titulo: room.title });
+    }
+
+    function startParkour(fromIdx, toIdx) {
+      state.screen = 'parkour';
+      state.parkour.fromIdx = fromIdx;
+      state.parkour.toIdx = Math.min(ROOMS.length - 1, toIdx);
+      state.parkour.entering = false;
+      state.player.x = 1.4;
+      state.player.y = 5.5;
+      state.player.z = 0;
+      state.player.vz = 0;
+      state.player.swimming = false;
+      state.player.dir = 'right';
+      state.autoTarget = null;
+      state.touch = { up: false, down: false, left: false, right: false };
+
+      state.parkour.platforms = [
+        { x: 3.4, y: 5.5, w: 1.5, h: 1.8, baseY: 5.5, amp: 0, speed: 0, phase: 0, type: 'stone' },
+        { x: 5.8, y: 5.5, w: 1.5, h: 1.7, baseY: 5.5, amp: 1.6, speed: 1.9, phase: 0, type: 'raft' },
+        { x: 8.3, y: 5.5, w: 1.5, h: 1.8, baseY: 5.5, amp: 0, speed: 0, phase: 0, type: 'stone' },
+        { x: 10.8, y: 5.5, w: 1.5, h: 1.7, baseY: 5.5, amp: 1.7, speed: 2.2, phase: Math.PI, type: 'raft' },
+        { x: 13.0, y: 5.5, w: 1.3, h: 1.8, baseY: 5.5, amp: 0, speed: 0, phase: 0, type: 'stone' }
+      ];
+      state.parkour.crystals = [
+        { x: 5.8, y: 5.5, collected: false },
+        { x: 10.8, y: 5.5, collected: false }
+      ];
+      resizeCanvas();
+      updateHud();
+      state.playerBubble = { text: '🦘 Pule pelas pedras até a próxima sala!', timer: 2.8 };
+    }
+
+    function getCurrentFootstepSurface() {
+      if (state.screen === 'room') return 'wood';
+      if (state.screen === 'parkour') return 'stone';
+      const px = state.player.x;
+      const py = state.player.y;
+      if ((px >= 4.2 && px <= 6.8) || (py >= 5.2 && py <= 6.8 && px >= 4.2 && px <= 12.2)) return 'stone';
+      return 'grass';
+    }
+
+    // =========================================================================
+    // 6. CONTROLES (TECLADO, TOUCH, CLIQUE NO MAPA, PULO E INTERAÇÃO)
+    // =========================================================================
+    window.addEventListener('keydown', (e) => {
+      state.keys[e.code] = true;
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+        e.preventDefault();
+      }
+      if (e.code === 'Space') {
+        if (state.screen !== 'title' && !state.dialogue.open && document.getElementById('minigame-modal').classList.contains('hidden')) {
+          triggerJump();
+        }
+      }
+      if (e.code === 'KeyE' || e.code === 'Enter') {
+        if (state.screen === 'title') return;
+        if (state.dialogue.open) {
+          if (state.dialogue.shownChars < state.dialogue.fullText.length) {
+            state.dialogue.shownChars = state.dialogue.fullText.length;
+            document.getElementById('dlg-text').textContent = state.dialogue.fullText;
+          } else if (state.dialogue.isRepeatBlock) {
+            advanceDialogueChoice(-2);
+          } else {
+            const stepData = state.dialogue.npcObj.conversation[state.dialogue.step];
+            if (stepData && stepData.choices && stepData.choices.length > 0) {
+              advanceDialogueChoice(stepData.choices[0].next);
+            }
+          }
+        } else if (document.getElementById('minigame-modal').classList.contains('hidden')) {
+          triggerInteract();
+        }
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      state.keys[e.code] = false;
+    });
+
+    function setTouch(dir, active) {
+      initAudio();
+      state.touch[dir] = active;
+      if (active) state.autoTarget = null;
+    }
+
+    function triggerJump() {
+      initAudio();
+      if (state.dialogue.open || state.player.swimming) return;
+      if (state.player.z <= 0.02 || state.player.coyote > 0) {
+        state.player.vz = 5.4;
+        state.player.coyote = 0;
+        playJumpSound();
+      }
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+      if (state.screen === 'title' || state.dialogue.open) return;
+      if (!document.getElementById('minigame-modal').classList.contains('hidden')) return;
+      initAudio();
+      const rect = canvas.getBoundingClientRect();
+      const gx = (e.clientX - rect.left - offsetX) / tileSize;
+      const gy = (e.clientY - rect.top - offsetY) / tileSize;
+      state.autoTarget = { x: gx, y: gy };
+    });
+
+    // =========================================================================
+    // 7. SISTEMA DE DIÁLOGO (SEM REPETIÇÃO + "ENTENDEU?" SIM / NÃO)
+    // =========================================================================
+    function drawNpcPortrait(npc) {
+      const pc = document.getElementById('portraitCanvas');
+      const g = pc.getContext('2d');
+      g.clearRect(0, 0, 76, 76);
+
+      g.fillStyle = '#fde68a';
+      g.fillRect(0, 0, 76, 76);
+
+      g.fillStyle = '#2b1810';
+      g.fillRect(14, 48, 48, 28);
+      g.fillStyle = npc.shirt;
+      g.fillRect(18, 52, 40, 24);
+
+      g.fillStyle = '#2b1810';
+      g.beginPath();
+      g.arc(38, 33, 20, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = '#f8cba6';
+      g.beginPath();
+      g.arc(38, 33, 17, 0, Math.PI * 2);
+      g.fill();
+
+      g.fillStyle = npc.hair;
+      g.beginPath();
+      g.arc(38, 28, 18, Math.PI, 0);
+      g.fill();
+      g.fillRect(20, 24, 36, 7);
+
+      g.fillStyle = npc.eyeColor || '#1e3a8a';
+      g.fillRect(29, 32, 4, 5);
+      g.fillRect(43, 32, 4, 5);
+      g.fillStyle = '#ffffff';
+      g.fillRect(30, 32, 2, 2);
+      g.fillRect(44, 32, 2, 2);
+      g.fillStyle = '#f472b6';
+      g.fillRect(25, 38, 5, 3);
+      g.fillRect(46, 38, 5, 3);
+
+      if (npc.glasses) {
+        g.strokeStyle = '#1e293b';
+        g.lineWidth = 2;
+        g.strokeRect(27, 30, 8, 8);
+        g.strokeRect(41, 30, 8, 8);
+        g.beginPath();
+        g.moveTo(35, 34);
+        g.lineTo(41, 34);
+        g.stroke();
+      }
+
+      g.fillStyle = '#9a3412';
+      g.fillRect(35, 42, 6, 2);
+    }
+
+    function openDialogue(npcObj, contextId) {
+      state.dialogue.open = true;
+      state.dialogue.npcObj = npcObj;
+      state.dialogue.step = 0;
+      state.dialogue.isRepeatBlock = Boolean(npcObj.completed);
+      document.getElementById('dlg-npc-name').textContent = npcObj.name;
+      document.getElementById('dlg-npc-role').textContent = npcObj.role;
+      drawNpcPortrait(npcObj);
+      document.getElementById('dialogue-box').classList.remove('hidden');
+      renderDialogueStep();
+      recordApi(
+        contextId,
+        npcObj.completed ? 'REVISOU_LEMBRETE_NPC' : 'INICIOU_CONVERSA_NPC',
+        true,
+        { npc: npcObj.name }
+      );
+    }
+
+    function closeDialogue() {
+      state.dialogue.open = false;
+      document.getElementById('dialogue-box').classList.add('hidden');
+    }
+
+    function renderDialogueStep() {
+      const npcObj = state.dialogue.npcObj;
+      const choicesBox = document.getElementById('dlg-choices');
+
+      if (state.dialogue.isRepeatBlock) {
+        state.dialogue.fullText =
+          npcObj.completedText || 'Você já entendeu essa explicação! Pode seguir para a porta destrancada.';
+        state.dialogue.shownChars = 0;
+        state.dialogue.timer = 0;
+        state.dialogue.blipCount = 0;
+        document.getElementById('dlg-text').textContent = '';
+        choicesBox.innerHTML = `
+          <button
+            onclick="advanceDialogueChoice(-2)"
+            class="sdv-btn text-left px-3.5 py-2.5 rounded-xl bg-[#86efac] hover:bg-[#4ade80] border-2 border-[#2b1810] text-xs sm:text-sm font-bold text-[#142918] flex items-center gap-2 cursor-pointer"
+          >
+            <span>👍</span>
+            <span>Certo, vamos lá!</span>
+          </button>
+        `;
+        return;
+      }
+
+      const stepData = npcObj.conversation[state.dialogue.step];
+      state.dialogue.fullText = stepData.npc;
+      state.dialogue.shownChars = 0;
+      state.dialogue.timer = 0;
+      state.dialogue.blipCount = 0;
+      document.getElementById('dlg-text').textContent = '';
+
+      choicesBox.innerHTML = stepData.choices
+        .map(
+          (ch) => `
+          <button
+            onclick="advanceDialogueChoice(${ch.next})"
+            class="sdv-btn text-left px-3.5 py-2.5 rounded-xl ${
+              ch.next === -1
+                ? 'bg-[#86efac] hover:bg-[#4ade80]'
+                : ch.next === 0
+                ? 'bg-[#fed7aa] hover:bg-[#fdba74]'
+                : 'bg-[#fde68a] hover:bg-[#fcd34d]'
+            } border-2 border-[#2b1810] text-xs sm:text-sm font-bold text-[#2b1810] flex items-center gap-2 cursor-pointer"
+          >
+            <span class="text-[#995424]">▶</span>
+            <span>${ch.label}</span>
+          </button>
+        `
+        )
+        .join('');
+    }
+
+    function advanceDialogueChoice(nextStep) {
+      if (nextStep === -2) {
+        closeDialogue();
+        return;
+      }
+      if (nextStep === -1) {
+        if (state.dialogue.npcObj) {
+          state.dialogue.npcObj.completed = true;
+        }
+        closeDialogue();
+        if (state.screen === 'room') {
+          const room = ROOMS[state.roomIndex];
+          const wasLocked = !state.doorUnlocked;
+          state.npcTalked = true;
+          state.doorUnlocked = true;
+          if (wasLocked) {
+            playUnlockChime();
+            for (let i = 0; i < 18; i++) {
+              state.sparkles.push({
+                x: 6.0 + (Math.random() - 0.5) * 1.2,
+                y: 0.7 + (Math.random() - 0.5) * 0.6,
+                vx: (Math.random() - 0.5) * 1.6,
+                vy: (Math.random() - 0.5) * 1.6,
+                life: 1.0,
+                color: i % 2 === 0 ? '#4ade80' : '#fde047'
+              });
+            }
+            recordApi(room.id, 'PORTA_DESTRANCADA', true, { guardiao: room.npc.name });
+          }
+          updateHud();
+          state.playerBubble = { text: '🔓 Entendido! Porta destrancada!', timer: 2.6 };
+        } else if (state.screen === 'exterior') {
+          state.playerBubble = { text: '🏠 Entendido! Vamos explorar!', timer: 2.5 };
+        }
+      } else {
+        if (nextStep === 0 && state.dialogue.step > 0) {
+          state.playerBubble = { text: '🔄 Ouvindo a explicação de novo...', timer: 2.0 };
+        }
+        state.dialogue.step = nextStep;
+        playBlip();
+        renderDialogueStep();
+      }
+    }
+
+    function triggerInteract() {
+      if (state.screen === 'exterior') {
+        if (Math.hypot(state.player.x - EXTERIOR_NPC.x, state.player.y - EXTERIOR_NPC.y) <= 1.65) {
+          openDialogue(EXTERIOR_NPC, 0);
+        } else if (Math.hypot(state.player.x - state.duck.x, state.player.y - state.duck.y) <= 1.55) {
+          playQuackSound();
+          state.duck.quackTimer = 2.0;
+          state.playerBubble = { text: '🦆 Quack! Patinho nadando feliz!', timer: 2.2 };
+        } else if (Math.hypot(state.player.x - 8.35, state.player.y - 4.7) <= 1.45) {
+          playBlip();
+          state.playerBubble = { text: '💻 Terminal 2D: "Olá, Mundo da IA!"', timer: 2.4 };
+        } else if (state.player.x >= 11.1 && state.player.x <= 12.5 && state.player.y <= 5.25) {
+          playDoorOpenSound();
+          enterRoom(0);
+        } else {
+          state.playerBubble = { text: '🏊 Nade no lago ou entre na cabana!', timer: 2.2 };
+        }
+      } else if (state.screen === 'parkour') {
+        triggerJump();
+      } else if (state.screen === 'room') {
+        const room = ROOMS[state.roomIndex];
+        if (Math.hypot(state.player.x - room.npc.x, state.player.y - room.npc.y) <= 1.65) {
+          openDialogue(room.npc, room.id);
+        } else if (Math.hypot(state.player.x - 9.85, state.player.y - 4.85) <= 1.45) {
+          playBlip();
+          state.playerBubble = { text: `💻 ${room.artifact}`, timer: 2.5 };
+        } else if (Math.hypot(state.player.x - 6.0, state.player.y - 4.6) <= 1.45) {
+          playUnlockChime();
+          state.playerBubble = { text: `🏛️ Relíquia: ${room.artifact}`, timer: 2.6 };
+        } else if (state.player.x >= 5.0 && state.player.x <= 7.0 && state.player.y <= 2.1) {
+          if (!state.doorUnlocked) {
+            playLockedDoorSound();
+            state.doorShakeTimer = 0.45;
+            state.playerBubble = { text: '🔒 Trancada! Fale com o guardião!', timer: 2.2 };
+          } else {
+            playDoorOpenSound();
+            openMinigame(state.roomIndex);
+          }
+        } else if (state.player.x >= 5.0 && state.player.x <= 7.0 && state.player.y >= 8.2) {
+          playDoorOpenSound();
+          if (state.roomIndex === 0) enterExterior(11.0, 5.4);
+          else enterRoom(state.roomIndex - 1);
+        } else {
+          state.playerBubble = { text: '💬 Fale com o guardião da sala!', timer: 2.0 };
+        }
+      }
+    }
+
+    // =========================================================================
+    // 8. OS 6 MINIGAMES INTERATIVOS DAS PORTAS
+    // =========================================================================
+    function openMinigame(idx) {
+      const room = ROOMS[idx];
+      const modal = document.getElementById('minigame-modal');
+      const fb = document.getElementById('mg-feedback');
+      fb.classList.add('hidden');
+
+      document.getElementById('mg-badge').textContent = `PORTA ${room.id}/6 • ${room.era.toUpperCase()}`;
+      document.getElementById('mg-title').textContent = room.title;
+
+      if (idx === 0) {
+        state.mg = { tape: [0, 1, 0], target: [1, 0, 1] };
+        document.getElementById('mg-desc').textContent =
+          'Decodificador da Máquina de Turing (1936): clique nas células da fita perfurada para alinhar o código binário [ 1 | 0 | 1 ] e acionar a alavanca:';
+        renderMg1();
+      } else if (idx === 1) {
+        state.mg = { steps: [0] };
+        document.getElementById('mg-desc').textContent =
+          'Guia A*: clique nos blocos adjacentes para traçar o caminho mais curto (4 passos) do início (🤖) até o destino (🏁) sem gastar memória:';
+        renderMg2();
+      } else if (idx === 2) {
+        const deck = [
+          { pair: 'patinho', icon: '🦆', label: 'Patinho Feio (USP)' },
+          { pair: 'patinho', icon: '🦆', label: 'Patinho Feio (USP)' },
+          { pair: 'rede', icon: '🧠', label: 'Rede Neural MLP' },
+          { pair: 'rede', icon: '🧠', label: 'Rede Neural MLP' },
+          { pair: 'sbc', icon: '🏛️', label: 'Fundação SBC 1978' },
+          { pair: 'sbc', icon: '🏛️', label: 'Fundação SBC 1978' }
+        ].sort(() => Math.random() - 0.5);
+        state.mg = { deck, flipped: [], matched: [], lock: false };
+        document.getElementById('mg-desc').textContent =
+          'Memória da Era 3 (1970–1990): encontre os 3 pares históricos do Brasil e das Redes Neurais!';
+        renderMg3();
+      } else if (idx === 3) {
+        state.mg = { selected: [] };
+        document.getElementById('mg-desc').textContent =
+          'Classificador SVM & NILC: selecione apenas os 2 termos ligados ao Processamento de Linguagem Natural em Português:';
+        renderMg4();
+      } else if (idx === 4) {
+        state.mg = { picked: null };
+        document.getElementById('mg-desc').textContent =
+          'Self-Attention O(n²): na frase "O cliente foi ao banco sacar dinheiro", qual palavra dá o maior peso de atenção para "banco"?';
+        renderMg5();
+      } else {
+        state.mg = { order: [] };
+        document.getElementById('mg-desc').textContent =
+          'Linha do Tempo do Brasil: clique nos marcos brasileiros na ordem cronológica correta (1957 → 1972 → 2023):';
+        renderMg6();
+      }
+
+      modal.classList.remove('hidden');
+      recordApi(room.id, 'ABRIU_MINIGAME_PORTA', true, { sala: room.title });
+    }
+
+    function closeMinigame() {
+      document.getElementById('minigame-modal').classList.add('hidden');
+    }
+
+    function completeRoomChallenge() {
+      if (state.mg.completing) return;
+      state.mg.completing = true;
+
+      const idx = state.roomIndex;
+      const room = ROOMS[idx];
+      const fb = document.getElementById('mg-feedback');
+      fb.className = 'text-xs sm:text-sm font-bold p-3 rounded-xl border-2 border-[#15803d] bg-[#dcfce7] text-[#14532d] mb-2';
+      fb.textContent = `✅ Desafio concluído! +150 XP • ${room.artifact} desbloqueado!`;
+      fb.classList.remove('hidden');
+
+      if (!state.completedRooms[idx]) {
+        state.completedRooms[idx] = true;
+        state.xp += 150;
+      }
+      playUnlockChime();
+      recordApi(room.id, 'CONCLUIU_MINIGAME_PORTA', true, { sala: room.title, xp: state.xp });
+      updateHud();
+
+      setTimeout(() => {
+        closeMinigame();
+        if (idx < ROOMS.length - 1) {
+          startParkour(idx, idx + 1);
+        } else {
+          document.getElementById('vic-xp').textContent = `${state.xp} XP`;
+          document.getElementById('victory-modal').classList.remove('hidden');
+          recordApi(6, 'CONCLUIU_MUSEU_COMPLETO', true, { xpFinal: state.xp });
+        }
+      }, 1150);
+    }
+
+    function renderMg1() {
+      const isMatch =
+        state.mg.tape[0] === state.mg.target[0] &&
+        state.mg.tape[1] === state.mg.target[1] &&
+        state.mg.tape[2] === state.mg.target[2];
+
+      document.getElementById('mg-body').innerHTML = `
+        <div class="flex flex-col items-center gap-3">
+          <div class="flex items-center gap-2 text-xs font-extrabold text-[#4a2511]">
+            <span class="px-2.5 py-1 rounded-lg bg-[#fde68a] border border-[#2b1810]">⚙️ Código Alvo: [ 1 | 0 | 1 ]</span>
+            <span class="px-2.5 py-1 rounded-lg ${isMatch ? 'bg-[#86efac] text-[#14532d]' : 'bg-[#fed7aa] text-[#7c2d12]'} border border-[#2b1810]">
+              ${isMatch ? '💡 Fita Alinhada!' : '⏳ Ajuste a fita'}
+            </span>
+          </div>
+
+          <div class="flex items-center gap-2 bg-[#78350f] p-3 rounded-2xl border-3 border-[#2b1810] shadow-inner">
+            <span class="text-lg">🎞️</span>
+            ${state.mg.tape
+              .map((bit, i) => {
+                const ok = bit === state.mg.target[i];
+                return `
+                  <button onclick="state.mg.tape[${i}] = state.mg.tape[${i}] ? 0 : 1; playBlip(); renderMg1();"
+                    class="sdv-btn w-14 h-16 rounded-xl border-3 border-[#2b1810] flex flex-col items-center justify-center cursor-pointer ${
+                      ok ? 'bg-[#fef08a]' : 'bg-[#fff8eb]'
+                    }">
+                    <span class="pixel-font text-base text-[#2b1810]">${bit}</span>
+                    <span class="text-[9px] font-extrabold mt-1 ${ok ? 'text-[#15803d]' : 'text-[#9a3412]'}">
+                      ${ok ? '● OK' : '○ TROCAR'}
+                    </span>
+                  </button>
+                `;
+              })
+              .join('')}
+            <span class="text-lg">🎞️</span>
+          </div>
+
+          <button onclick="if(${isMatch}) completeRoomChallenge(); else playLockedDoorSound();"
+            class="sdv-btn w-full py-2.5 rounded-xl ${
+              isMatch ? 'bg-[#22c55e] hover:bg-[#16a34a] text-white' : 'bg-[#d6d3d1] text-[#57534e]'
+            } font-extrabold text-xs border-2 border-[#2b1810] cursor-pointer">
+            🕹️ Puxar Alavanca da Máquina de Turing
+          </button>
+        </div>
+      `;
+    }
+
+    function renderMg2() {
+      const cells = [0, 1, 2, 3, 4, 5, 6, 7, 8];
+      document.getElementById('mg-body').innerHTML = `
+        <div class="grid grid-cols-3 gap-2 max-w-[230px] mx-auto mb-3">
+          ${cells
+            .map((c) => {
+              const isObs = c === 4;
+              const inPath = state.mg.steps.includes(c);
+              let label = c === 0 ? '🤖' : c === 8 ? '🏁' : isObs ? '🧱' : inPath ? '⭐' : '·';
+              return `
+                <button onclick="stepMg2(${c})" ${isObs ? 'disabled' : ''}
+                  class="h-14 rounded-xl border-2 border-[#2b1810] font-extrabold text-lg ${
+                    isObs ? 'bg-[#78350f]' : inPath ? 'bg-[#86efac]' : 'bg-[#fef3c7]'
+                  } cursor-pointer">
+                  ${label}
+                </button>
+              `;
+            })
+            .join('')}
+        </div>
+        <div class="text-center text-xs font-bold text-[#4a2511]">
+          Passos usados: ${state.mg.steps.length - 1} / 4 (Clique nos blocos vizinhos até 🏁)
+        </div>
+      `;
+    }
+
+    function stepMg2(cell) {
+      const last = state.mg.steps[state.mg.steps.length - 1];
+      const r1 = Math.floor(last / 3), c1 = last % 3;
+      const r2 = Math.floor(cell / 3), c2 = cell % 3;
+      if (Math.abs(r1 - r2) + Math.abs(c1 - c2) === 1 && !state.mg.steps.includes(cell)) {
+        playBlip();
+        state.mg.steps.push(cell);
+        renderMg2();
+        if (cell === 8 && state.mg.steps.length <= 5) {
+          completeRoomChallenge();
+        }
+      } else {
+        playLockedDoorSound();
+      }
+    }
+
+    function renderMg3() {
+      document.getElementById('mg-body').innerHTML = `
+        <div class="grid grid-cols-3 gap-2.5 max-w-[340px] mx-auto">
+          ${state.mg.deck
+            .map((card, i) => {
+              const isOpen = state.mg.flipped.includes(i) || state.mg.matched.includes(card.pair);
+              const isMatched = state.mg.matched.includes(card.pair);
+              return `
+                <button onclick="flipMg3(${i})" ${isOpen ? 'disabled' : ''}
+                  class="sdv-btn h-20 rounded-xl border-2 border-[#2b1810] p-1.5 flex flex-col items-center justify-center text-center cursor-pointer ${
+                    isMatched ? 'bg-[#86efac]' : isOpen ? 'bg-[#fef3c7]' : 'bg-[#8c4a27] text-[#fde68a]'
+                  }">
+                  <span class="text-2xl leading-none mb-1">${isOpen ? card.icon : '❓'}</span>
+                  <span class="text-[10px] font-extrabold leading-tight">${isOpen ? card.label : 'Virar'}</span>
+                </button>
+              `;
+            })
+            .join('')}
+        </div>
+        <div class="text-center text-xs font-bold text-[#4a2511] mt-3">
+          Pares encontrados: ${state.mg.matched.length} / 3
+        </div>
+      `;
+    }
+
+    function flipMg3(index) {
+      if (state.mg.lock || state.mg.flipped.includes(index)) return;
+      playBlip();
+      state.mg.flipped.push(index);
+      renderMg3();
+
+      if (state.mg.flipped.length === 2) {
+        const [i1, i2] = state.mg.flipped;
+        const c1 = state.mg.deck[i1];
+        const c2 = state.mg.deck[i2];
+        if (c1.pair === c2.pair) {
+          state.mg.matched.push(c1.pair);
+          state.mg.flipped = [];
+          playUnlockChime();
+          renderMg3();
+          if (state.mg.matched.length === 3) {
+            completeRoomChallenge();
+          }
+        } else {
+          state.mg.lock = true;
+          playLockedDoorSound();
+          setTimeout(() => {
+            state.mg.flipped = [];
+            state.mg.lock = false;
+            renderMg3();
+          }, 650);
+        }
+      }
+    }
+
+    function renderMg4() {
+      const items = [
+        { id: 'nilc', label: 'Corpus NILC (USP São Carlos)', ok: true },
+        { id: 'placa', label: 'Placa de Vídeo 3D', ok: false },
+        { id: 'pln', label: 'Análise Sintática do Português', ok: true },
+        { id: 'cabo', label: 'Cabo Coaxial de Rede', ok: false }
+      ];
+      document.getElementById('mg-body').innerHTML = `
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-3">
+          ${items
+            .map((it) => {
+              const active = state.mg.selected.includes(it.id);
+              return `
+                <button onclick="toggleMg4('${it.id}')"
+                  class="sdv-btn p-2.5 rounded-xl border-2 border-[#2b1810] text-xs font-bold text-left cursor-pointer ${
+                    active ? 'bg-[#86efac]' : 'bg-[#fef3c7]'
+                  }">
+                  ${active ? '☑️' : '⬜'} ${it.label}
+                </button>
+              `;
+            })
+            .join('')}
+        </div>
+        <button onclick="checkMg4()" class="sdv-btn w-full py-2.5 rounded-xl bg-[#22c55e] text-white font-bold text-xs border-2 border-[#2b1810] cursor-pointer">
+          📊 Classificar com Hiperplano SVM
+        </button>
+      `;
+    }
+
+    function toggleMg4(id) {
+      playBlip();
+      const idx = state.mg.selected.indexOf(id);
+      if (idx >= 0) state.mg.selected.splice(idx, 1);
+      else state.mg.selected.push(id);
+      renderMg4();
+    }
+
+    function checkMg4() {
+      const s = state.mg.selected;
+      if (s.length === 2 && s.includes('nilc') && s.includes('pln')) {
+        completeRoomChallenge();
+      } else {
+        playLockedDoorSound();
+      }
+    }
+
+    function renderMg5() {
+      const tokens = ['cliente', 'foi', 'sacar', 'dinheiro'];
+      document.getElementById('mg-body').innerHTML = `
+        <div class="text-center mb-3">
+          <div class="text-xs font-bold mb-2">Token alvo: <span class="px-2 py-0.5 rounded bg-[#fde047] border border-[#2b1810]">"banco"</span></div>
+          <div class="flex flex-wrap justify-center gap-2">
+            ${tokens
+              .map(
+                (t) => `
+              <button onclick="playBlip(); if('${t}' === 'dinheiro' || '${t}' === 'sacar') completeRoomChallenge(); else playLockedDoorSound();"
+                class="sdv-btn px-3.5 py-2 rounded-xl bg-[#bae6fd] hover:bg-[#7dd3fc] border-2 border-[#2b1810] text-xs font-extrabold cursor-pointer">
+                🔗 ${t}
+              </button>
+            `
+              )
+              .join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderMg6() {
+      const events = [
+        { year: 1957, label: '1957 • Univac-120 no IBGE' },
+        { year: 1972, label: '1972 • Patinho Feio (USP)' },
+        { year: 2023, label: '2023 • Modelo Sabiá (LLM PT-BR)' }
+      ];
+      document.getElementById('mg-body').innerHTML = `
+        <div class="space-y-2">
+          ${events
+            .map((ev) => {
+              const done = state.mg.order.includes(ev.year);
+              return `
+                <button onclick="pickMg6(${ev.year})" ${done ? 'disabled' : ''}
+                  class="sdv-btn w-full p-2.5 rounded-xl border-2 border-[#2b1810] text-xs font-extrabold text-left cursor-pointer ${
+                    done ? 'bg-[#86efac]' : 'bg-[#fef3c7]'
+                  }">
+                  ${done ? '✅' : '🇧🇷'} ${ev.label}
+                </button>
+              `;
+            })
+            .join('')}
+        </div>
+      `;
+    }
+
+    function pickMg6(year) {
+      const expected = [1957, 1972, 2023][state.mg.order.length];
+      if (year === expected) {
+        playBlip();
+        state.mg.order.push(year);
+        renderMg6();
+        if (state.mg.order.length === 3) completeRoomChallenge();
+      } else {
+        playLockedDoorSound();
+        state.mg.order = [];
+        renderMg6();
+      }
+    }
+
+    // =========================================================================
+    // 9. DESENHO DE PERSONAGENS STARDEW VALLEY, BALÕES, PATO E COMPUTADOR 2D
+    // =========================================================================
+    function drawFloatingBubble(x, y, text, bgColor = '#fff8eb') {
+      ctx.font = 'bold 12px Inter, sans-serif';
+      const padX = 10;
+      const w = ctx.measureText(text).width + padX * 2;
+      const h = 24;
+      const bx = x - w / 2;
+      const by = y - h / 2;
+
+      ctx.fillStyle = bgColor;
+      ctx.beginPath();
+      ctx.roundRect(bx, by, w, h, 8);
+      ctx.fill();
+      ctx.strokeStyle = '#2b1810';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.fillStyle = '#2b1810';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, x, y + 1);
+    }
+
+    function drawStardewCharacter(gx, gy, dir, frame, style, isPlayer = false, zHeight = 0, isSwimming = false) {
+      const s = tileSize;
+      const cx = offsetX + gx * s;
+      const groundY = offsetY + gy * s;
+      const cy = groundY - zHeight * s * 0.72;
+      const isAirborne = zHeight > 0.03;
+      const bob = isAirborne ? 0 : Math.abs(Math.sin(frame * 8)) * 2.5;
+      const swing = Math.sin(frame * 8);
+
+      if (isSwimming) {
+        const ripple = Math.sin(performance.now() * 0.007 + frame * 6) * 3;
+        ctx.strokeStyle = 'rgba(224, 242, 254, 0.85)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(cx, groundY + s * 0.05, s * 0.34 + ripple, s * 0.13 + ripple * 0.3, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(147, 197, 253, 0.55)';
+        ctx.beginPath();
+        ctx.ellipse(cx, groundY + s * 0.05, s * 0.48 - ripple * 0.5, s * 0.18, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      } else {
+        const shadowScale = Math.max(0.45, 1 - zHeight * 0.25);
+        ctx.fillStyle = 'rgba(20, 10, 5, 0.36)';
+        ctx.beginPath();
+        ctx.ellipse(cx, groundY + s * 0.34, s * 0.28 * shadowScale, s * 0.11 * shadowScale, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      if (!isSwimming) {
+        const leftLegY = isAirborne ? -s * 0.04 : swing * (s * 0.045);
+        const rightLegY = isAirborne ? s * 0.03 : -swing * (s * 0.045);
+
+        ctx.fillStyle = '#2b1810';
+        ctx.fillRect(cx - s * 0.16, cy + s * 0.09 + leftLegY, s * 0.13, s * 0.25);
+        ctx.fillRect(cx + s * 0.03, cy + s * 0.09 + rightLegY, s * 0.13, s * 0.25);
+
+        ctx.fillStyle = style.outfit === 'overalls' ? '#1e3a8a' : '#334155';
+        ctx.fillRect(cx - s * 0.14, cy + s * 0.10 + leftLegY, s * 0.09, s * 0.17);
+        ctx.fillRect(cx + s * 0.05, cy + s * 0.10 + rightLegY, s * 0.09, s * 0.17);
+
+        ctx.fillStyle = '#5c2b0e';
+        ctx.fillRect(cx - s * 0.15, cy + s * 0.26 + leftLegY, s * 0.11, s * 0.07);
+        ctx.fillRect(cx + s * 0.04, cy + s * 0.26 + rightLegY, s * 0.11, s * 0.07);
+      }
+
+      const swimSink = isSwimming ? s * 0.12 : 0;
+      const swimBob = isSwimming ? Math.sin(performance.now() * 0.006) * 2.5 : bob;
+      ctx.fillStyle = '#2b1810';
+      ctx.fillRect(cx - s * 0.23, cy - s * 0.20 - swimBob + swimSink, s * 0.46, isSwimming ? s * 0.20 : s * 0.32);
+      ctx.fillStyle = style.shirt;
+      ctx.fillRect(cx - s * 0.20, cy - s * 0.17 - swimBob + swimSink, s * 0.40, isSwimming ? s * 0.16 : s * 0.26);
+
+      if (!isSwimming) {
+        if (style.outfit === 'overalls') {
+          ctx.fillStyle = '#1d4ed8';
+          ctx.fillRect(cx - s * 0.15, cy - s * 0.17 - bob, s * 0.07, s * 0.26);
+          ctx.fillRect(cx + s * 0.08, cy - s * 0.17 - bob, s * 0.07, s * 0.26);
+          ctx.fillRect(cx - s * 0.16, cy - s * 0.04 - bob, s * 0.32, s * 0.13);
+          ctx.fillStyle = '#facc15';
+          ctx.fillRect(cx - s * 0.13, cy - s * 0.04 - bob, s * 0.04, s * 0.04);
+          ctx.fillRect(cx + s * 0.09, cy - s * 0.04 - bob, s * 0.04, s * 0.04);
+        } else if (style.outfit === 'labcoat') {
+          ctx.fillStyle = '#f8fafc';
+          ctx.fillRect(cx - s * 0.19, cy - s * 0.17 - bob, s * 0.13, s * 0.26);
+          ctx.fillRect(cx + s * 0.06, cy - s * 0.17 - bob, s * 0.13, s * 0.26);
+          ctx.fillStyle = style.acc;
+          ctx.fillRect(cx - s * 0.04, cy - s * 0.15 - bob, s * 0.08, s * 0.18);
+        } else if (style.outfit === 'scarf') {
+          ctx.fillStyle = style.acc;
+          ctx.fillRect(cx - s * 0.18, cy - s * 0.18 - bob, s * 0.36, s * 0.08);
+          ctx.fillRect(cx - s * 0.12, cy - s * 0.11 - bob, s * 0.08, s * 0.16);
+        } else {
+          ctx.fillStyle = style.acc;
+          ctx.fillRect(cx - s * 0.07, cy - s * 0.16 - bob, s * 0.14, s * 0.22);
+        }
+      }
+
+      if (isSwimming) {
+        const stroke = Math.sin(frame * 10) * (s * 0.09);
+        ctx.fillStyle = '#f8cba6';
+        ctx.fillRect(cx - s * 0.34 - Math.abs(stroke) * 0.4, cy - s * 0.05 + stroke * 0.4, s * 0.11, s * 0.07);
+        ctx.fillRect(cx + s * 0.23 + Math.abs(stroke) * 0.4, cy - s * 0.05 - stroke * 0.4, s * 0.11, s * 0.07);
+        ctx.fillStyle = 'rgba(186, 230, 253, 0.85)';
+        ctx.fillRect(cx - s * 0.28, groundY + s * 0.01, s * 0.56, 3);
+      } else {
+        const armLift = isAirborne ? -s * 0.11 : 0;
+        const armSwing = isAirborne ? 0 : swing * (s * 0.05);
+        ctx.fillStyle = '#2b1810';
+        ctx.fillRect(cx - s * 0.30, cy - s * 0.16 - bob + armLift - armSwing, s * 0.09, s * 0.24);
+        ctx.fillRect(cx + s * 0.21, cy - s * 0.16 - bob + armLift + armSwing, s * 0.09, s * 0.24);
+        ctx.fillStyle = style.shirt;
+        ctx.fillRect(cx - s * 0.28, cy - s * 0.14 - bob + armLift - armSwing, s * 0.06, s * 0.14);
+        ctx.fillRect(cx + s * 0.22, cy - s * 0.14 - bob + armLift + armSwing, s * 0.06, s * 0.14);
+        ctx.fillStyle = '#f8cba6';
+        ctx.fillRect(cx - s * 0.28, cy - s * 0.01 - bob + armLift - armSwing, s * 0.06, s * 0.07);
+        ctx.fillRect(cx + s * 0.22, cy - s * 0.01 - bob + armLift + armSwing, s * 0.06, s * 0.07);
+      }
+
+      const headY = cy - s * 0.41 - swimBob + swimSink * 0.85;
+      ctx.fillStyle = '#2b1810';
+      ctx.beginPath();
+      ctx.arc(cx, headY, s * 0.24, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#f8cba6';
+      ctx.beginPath();
+      ctx.arc(cx, headY, s * 0.21, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (isPlayer) {
+        ctx.fillStyle = '#92400e';
+        ctx.fillRect(cx - s * 0.28, headY - s * 0.14, s * 0.56, s * 0.07);
+        ctx.fillStyle = '#b45309';
+        ctx.beginPath();
+        ctx.arc(cx, headY - s * 0.13, s * 0.19, Math.PI, 0);
+        ctx.fill();
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(cx - s * 0.18, headY - s * 0.16, s * 0.36, s * 0.04);
+      } else {
+        ctx.fillStyle = style.hair;
+        ctx.beginPath();
+        ctx.arc(cx, headY - s * 0.05, s * 0.22, Math.PI, 0);
+        ctx.fill();
+        ctx.fillRect(cx - s * 0.21, headY - s * 0.11, s * 0.42, s * 0.08);
+      }
+
+      if (dir !== 'up') {
+        const lookX = dir === 'left' ? -s * 0.04 : dir === 'right' ? s * 0.04 : 0;
+        ctx.fillStyle = style.eyeColor || '#1e3a8a';
+        ctx.fillRect(cx - s * 0.11 + lookX, headY - s * 0.02, s * 0.05, s * 0.07);
+        ctx.fillRect(cx + s * 0.06 + lookX, headY - s * 0.02, s * 0.05, s * 0.07);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(cx - s * 0.10 + lookX, headY - s * 0.02, 2, 2);
+        ctx.fillRect(cx + s * 0.07 + lookX, headY - s * 0.02, 2, 2);
+        ctx.fillStyle = '#f472b6';
+        ctx.fillRect(cx - s * 0.15 + lookX, headY + s * 0.05, s * 0.05, s * 0.03);
+        ctx.fillRect(cx + s * 0.10 + lookX, headY + s * 0.05, s * 0.05, s * 0.03);
+      }
+    }
+
+    function drawCuteSwimmingDuck(time) {
+      const s = tileSize;
+      const dx = offsetX + state.duck.x * s;
+      const dy = offsetY + state.duck.y * s + Math.sin(time * 4.5) * 2;
+      const dir = state.duck.dir;
+
+      ctx.strokeStyle = 'rgba(224, 242, 254, 0.8)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(dx, dy + 6, s * 0.28 + Math.sin(time * 6) * 2, s * 0.1, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = '#2b1810';
+      ctx.beginPath();
+      ctx.ellipse(dx, dy, s * 0.22, s * 0.15, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath();
+      ctx.ellipse(dx, dy, s * 0.19, s * 0.12, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#eab308';
+      ctx.fillRect(dx - dir * s * 0.21, dy - s * 0.08, s * 0.08, s * 0.07);
+
+      const wingFlap = Math.sin(time * 8) * 1.5;
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(dx - s * 0.07, dy - s * 0.04 + wingFlap, s * 0.13, s * 0.07);
+
+      const hx = dx + dir * s * 0.12;
+      const hy = dy - s * 0.13;
+      ctx.fillStyle = '#2b1810';
+      ctx.beginPath();
+      ctx.arc(hx, hy, s * 0.12, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.arc(hx, hy, s * 0.10, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#f97316';
+      ctx.fillRect(hx + (dir > 0 ? s * 0.07 : -s * 0.16), hy - s * 0.01, s * 0.09, s * 0.05);
+      ctx.fillStyle = '#2b1810';
+      ctx.fillRect(hx + dir * s * 0.02, hy - s * 0.04, 3, 3);
+      ctx.fillStyle = '#f472b6';
+      ctx.fillRect(hx, hy + s * 0.01, 3, 2);
+
+      if (state.duck.quackTimer > 0) {
+        drawFloatingBubble(dx, dy - s * 0.38, '🦆 Quack!', '#fef08a');
+      }
+    }
+
+    function drawRetroComputer2D(cx, cy, s, time, screenStyle = 'code') {
+      ctx.fillStyle = 'rgba(25, 12, 6, 0.32)';
+      ctx.fillRect(cx - s * 0.48 + 3, cy + s * 0.34, s * 0.96, 8);
+
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(cx - s * 0.48, cy + s * 0.08, s * 0.96, s * 0.32);
+      ctx.fillStyle = '#b45309';
+      ctx.fillRect(cx - s * 0.52, cy + s * 0.03, s * 1.04, s * 0.10);
+      ctx.strokeStyle = '#2b1810';
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(cx - s * 0.52, cy + s * 0.03, s * 1.04, s * 0.10);
+
+      ctx.fillStyle = '#e7e5e4';
+      ctx.fillRect(cx - s * 0.36, cy - s * 0.09, s * 0.72, s * 0.12);
+      ctx.strokeRect(cx - s * 0.36, cy - s * 0.09, s * 0.72, s * 0.12);
+      ctx.fillStyle = '#2b1810';
+      ctx.fillRect(cx + s * 0.06, cy - s * 0.05, s * 0.22, 3);
+      ctx.fillStyle = Math.sin(time * 8) > 0 ? '#22c55e' : '#15803d';
+      ctx.fillRect(cx - s * 0.28, cy - s * 0.05, 4, 4);
+
+      ctx.fillStyle = '#d6d3d1';
+      ctx.fillRect(cx - s * 0.30, cy - s * 0.50, s * 0.60, s * 0.41);
+      ctx.strokeRect(cx - s * 0.30, cy - s * 0.50, s * 0.60, s * 0.41);
+
+      ctx.fillStyle = screenStyle === 'brasil' ? '#064e3b' : '#0f172a';
+      ctx.fillRect(cx - s * 0.23, cy - s * 0.44, s * 0.46, s * 0.29);
+
+      const blink = Math.sin(time * 6) > 0;
+      if (screenStyle === 'brasil') {
+        ctx.fillStyle = '#22c55e';
+        ctx.fillRect(cx - s * 0.18, cy - s * 0.39, s * 0.36, s * 0.19);
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - s * 0.37);
+        ctx.lineTo(cx + s * 0.14, cy - s * 0.295);
+        ctx.lineTo(cx, cy - s * 0.22);
+        ctx.lineTo(cx - s * 0.14, cy - s * 0.295);
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        ctx.fillStyle = '#4ade80';
+        ctx.fillRect(cx - s * 0.18, cy - s * 0.39, s * 0.24, 3);
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(cx - s * 0.18, cy - s * 0.32, s * 0.32, 3);
+        if (blink) {
+          ctx.fillStyle = '#fde047';
+          ctx.fillRect(cx - s * 0.18, cy - s * 0.25, 6, 4);
+        }
+      }
+
+      ctx.fillStyle = '#f5f5f4';
+      ctx.fillRect(cx - s * 0.26, cy + s * 0.04, s * 0.52, s * 0.07);
+      ctx.strokeRect(cx - s * 0.26, cy + s * 0.04, s * 0.52, s * 0.07);
+    }
+
+    function drawAnimatedPond(time) {
+      const s = tileSize;
+      const pondX = offsetX + 9.0 * s;
+      const pondY = offsetY + 8.1 * s;
+      const pondW = 6.1 * s;
+      const pondH = 2.6 * s;
+
+      ctx.fillStyle = '#5c3419';
+      ctx.beginPath();
+      ctx.roundRect(pondX - 7, pondY - 7, pondW + 14, pondH + 14, 18);
+      ctx.fill();
+
+      ctx.fillStyle = '#d6b88d';
+      ctx.beginPath();
+      ctx.roundRect(pondX - 3, pondY - 3, pondW + 6, pondH + 6, 14);
+      ctx.fill();
+
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath();
+      ctx.roundRect(pondX, pondY, pondW, pondH, 12);
+      ctx.fill();
+
+      const midPad = Math.max(7, s * 0.17);
+      const grad = ctx.createLinearGradient(pondX, pondY, pondX, pondY + pondH);
+      grad.addColorStop(0, '#0ea5e9');
+      grad.addColorStop(0.55, '#0284c7');
+      grad.addColorStop(1, '#0369a1');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.roundRect(pondX + midPad, pondY + midPad, pondW - midPad * 2, pondH - midPad * 2, 10);
+      ctx.fill();
+
+      const deepPad = Math.max(15, s * 0.34);
+      ctx.fillStyle = 'rgba(7, 89, 133, 0.55)';
+      ctx.beginPath();
+      ctx.roundRect(pondX + deepPad, pondY + deepPad, pondW - deepPad * 2, pondH - deepPad * 2, 8);
+      ctx.fill();
+
+      const foamInset = 4 + Math.sin(time * 3.2) * 2.5;
+      ctx.strokeStyle = 'rgba(240, 249, 255, 0.78)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([8, 6]);
+      ctx.lineDashOffset = -time * 12;
+      ctx.beginPath();
+      ctx.roundRect(
+        pondX + foamInset,
+        pondY + foamInset,
+        pondW - foamInset * 2,
+        pondH - foamInset * 2,
+        10
+      );
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      [
+        { bx: 0.28, by: 0.62, sp: 0.45, range: 0.9 },
+        { bx: 0.72, by: 0.42, sp: -0.38, range: 0.8 }
+      ].forEach((f, idx) => {
+        const fx = pondX + pondW * f.bx + Math.sin(time * 1.4 + idx * 2) * (s * f.range);
+        const fy = pondY + pondH * f.by + Math.cos(time * 2.2 + idx) * 3;
+        const dir = Math.cos(time * 1.4 + idx * 2) * f.sp >= 0 ? 1 : -1;
+        ctx.fillStyle = 'rgba(12, 74, 110, 0.48)';
+        ctx.beginPath();
+        ctx.ellipse(fx, fy, 8, 4, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(fx - dir * 7, fy);
+        ctx.lineTo(fx - dir * 13, fy - 4);
+        ctx.lineTo(fx - dir * 13, fy + 4);
+        ctx.closePath();
+        ctx.fill();
+      });
+
+      [
+        [0.18, 0.30], [0.42, 0.25], [0.65, 0.72], [0.83, 0.55], [0.33, 0.78], [0.55, 0.48]
+      ].forEach(([rx, ry], idx) => {
+        const twinkle = Math.sin(time * 5 + idx * 1.7);
+        if (twinkle > 0.15) {
+          const sx = pondX + pondW * rx;
+          const sy = pondY + pondH * ry;
+          ctx.fillStyle = `rgba(255, 255, 255, ${twinkle * 0.9})`;
+          ctx.fillRect(sx - 3, sy, 7, 2);
+          ctx.fillRect(sx, sy - 3, 2, 7);
+        }
+      });
+
+      const lotusBob = Math.sin(time * 3.1) * 2;
+      const lx = pondX + s * 4.95;
+      const ly = pondY + s * 0.65 + lotusBob;
+      ctx.fillStyle = '#15803d';
+      ctx.beginPath();
+      ctx.arc(lx, ly, s * 0.25, 0.2, Math.PI * 1.85);
+      ctx.lineTo(lx, ly);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#f472b6';
+      ctx.beginPath();
+      ctx.arc(lx - 2, ly - 2, s * 0.1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(lx - 3, ly - 3, 3, 3);
+
+      [0.18, 0.34].forEach((ox, idx) => {
+        const rx = pondX + ox * s;
+        const ry = pondY + 4;
+        ctx.fillStyle = '#166534';
+        ctx.fillRect(rx, ry - 12, 3, 14);
+        ctx.fillRect(rx + 4, ry - 9, 2, 11);
+        if (idx === 0) {
+          ctx.fillStyle = '#78350f';
+          ctx.fillRect(rx - 1, ry - 11, 5, 6);
+        }
+      });
+
+      drawCuteSwimmingDuck(time);
+    }
+
+    function drawExteriorCuteProps(time) {
+      const s = tileSize;
+
+      drawRetroComputer2D(offsetX + 8.35 * s, offsetY + 4.7 * s, s, time, 'code');
+
+      const signX = offsetX + 3.45 * s;
+      const signY = offsetY + 5.65 * s;
+      ctx.fillStyle = '#5c2b0e';
+      ctx.fillRect(signX + s * 0.22, signY + s * 0.15, 6, s * 0.42);
+      ctx.fillStyle = '#c98849';
+      ctx.fillRect(signX, signY, s * 0.56, s * 0.28);
+      ctx.strokeStyle = '#2b1810';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(signX, signY, s * 0.56, s * 0.28);
+      ctx.fillStyle = '#fff8eb';
+      ctx.fillRect(signX + 5, signY + 5, s * 0.36, 3);
+
+      [
+        { x: 2.85, y: 3.35 },
+        { x: 2.95, y: 7.75 },
+        { x: 13.1, y: 4.55 }
+      ].forEach((m) => {
+        const mx = offsetX + m.x * s;
+        const my = offsetY + m.y * s;
+        ctx.fillStyle = '#fef3c7';
+        ctx.fillRect(mx - 3, my, 6, 7);
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath();
+        ctx.arc(mx, my, 8, Math.PI, 0);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(mx - 4, my - 5, 3, 3);
+        ctx.fillRect(mx + 2, my - 4, 2, 2);
+      });
+    }
+
+    function drawTree(gx, gy, time) {
+      const s = tileSize;
+      const cx = offsetX + gx * s;
+      const cy = offsetY + gy * s;
+      const sway = Math.sin(time * 2 + gx) * 2;
+
+      ctx.fillStyle = 'rgba(20, 40, 10, 0.34)';
+      ctx.beginPath();
+      ctx.ellipse(cx, cy + s * 0.48, s * 0.72, s * 0.26, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#693317';
+      ctx.fillRect(cx - s * 0.22, cy - s * 0.1, s * 0.44, s * 0.55);
+      ctx.strokeStyle = '#2b1810';
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(cx - s * 0.22, cy - s * 0.1, s * 0.44, s * 0.55);
+
+      [
+        { dx: -0.35, dy: -0.38, r: 0.46, col: '#2d6a1e' },
+        { dx: 0.35, dy: -0.38, r: 0.46, col: '#2d6a1e' },
+        { dx: 0, dy: -0.68, r: 0.56, col: '#3f8f29' },
+        { dx: -0.15, dy: -0.78, r: 0.35, col: '#65b842' }
+      ].forEach((c) => {
+        ctx.fillStyle = c.col;
+        ctx.beginPath();
+        ctx.arc(cx + c.dx * s + sway, cy + c.dy * s, c.r * s, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#1e3a12';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+      });
+    }
+
+    function drawExterior(time) {
+      const s = tileSize;
+      const w = COLS * s;
+      const h = ROWS * s;
+
+      const grassPat = ctx.createPattern(textures.grass, 'repeat');
+      ctx.fillStyle = grassPat;
+      ctx.fillRect(offsetX, offsetY, w, h);
+
+      const dirtPat = ctx.createPattern(textures.dirt, 'repeat');
+      ctx.fillStyle = dirtPat;
+      ctx.fillRect(offsetX + 4.3 * s, offsetY, 2.4 * s, h);
+      ctx.fillRect(offsetX + 4.3 * s, offsetY + 5.3 * s, 8.2 * s, 1.5 * s);
+
+      drawAnimatedPond(time);
+
+      // Plantação 2D estilo Stardew Valley
+      const fx = offsetX + 6.2 * s;
+      const fy = offsetY + 0.4 * s;
+      const fw = 3.25 * s;
+      const fh = 3.4 * s;
+
+      ctx.fillStyle = '#4e8a26';
+      ctx.beginPath();
+      ctx.roundRect(fx, fy, fw, fh, 6);
+      ctx.fill();
+
+      const drawFenceSegment = (x1, y1, x2, y2) => {
+        ctx.strokeStyle = '#2b1810';
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+        ctx.strokeStyle = '#b45309';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+      };
+      drawFenceSegment(fx + 2, fy + 2, fx + fw - 2, fy + 2);
+      drawFenceSegment(fx + 2, fy + 2, fx + 2, fy + fh - 2);
+      drawFenceSegment(fx + fw - 2, fy + 2, fx + fw - 2, fy + fh - 2);
+      drawFenceSegment(fx + 2, fy + fh - 2, fx + fw * 0.34, fy + fh - 2);
+      drawFenceSegment(fx + fw * 0.66, fy + fh - 2, fx + fw - 2, fy + fh - 2);
+
+      [
+        [fx + 2, fy + 2],
+        [fx + fw * 0.5, fy + 2],
+        [fx + fw - 2, fy + 2],
+        [fx + 2, fy + fh * 0.5],
+        [fx + fw - 2, fy + fh * 0.5],
+        [fx + 2, fy + fh - 2],
+        [fx + fw * 0.34, fy + fh - 2],
+        [fx + fw * 0.66, fy + fh - 2],
+        [fx + fw - 2, fy + fh - 2]
+      ].forEach(([px, py]) => {
+        ctx.fillStyle = '#d97706';
+        ctx.fillRect(px - 4, py - 7, 8, 12);
+        ctx.strokeStyle = '#2b1810';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(px - 4, py - 7, 8, 12);
+      });
+
+      const gridCols = 4;
+      const gridRows = 4;
+      const padX = 12;
+      const padY = 12;
+      const gap = 4;
+      const cellW = (fw - padX * 2 - gap * (gridCols - 1)) / gridCols;
+      const cellH = (fh - padY * 2 - gap * (gridRows - 1)) / gridRows;
+      const cropSway = Math.sin(time * 2.8) * 1.6;
+
+      for (let r = 0; r < gridRows; r++) {
+        for (let c = 0; c < gridCols; c++) {
+          if (r === 3 && (c === 1 || c === 2)) {
+            const pathX = fx + padX + c * (cellW + gap);
+            const pathY = fy + padY + r * (cellH + gap);
+            ctx.fillStyle = '#c98a4b';
+            ctx.fillRect(pathX + 2, pathY + 2, cellW - 4, cellH);
+            continue;
+          }
+
+          const tx = fx + padX + c * (cellW + gap);
+          const ty = fy + padY + r * (cellH + gap);
+          const cx = tx + cellW / 2;
+          const cy = ty + cellH / 2;
+          const isWatered = (r + c) % 2 === 0;
+
+          ctx.fillStyle = isWatered ? '#4a2511' : '#783f1d';
+          ctx.beginPath();
+          ctx.roundRect(tx, ty, cellW, cellH, 4);
+          ctx.fill();
+          ctx.strokeStyle = '#2b1810';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+
+          ctx.fillStyle = isWatered ? '#36190a' : '#5c2e14';
+          ctx.fillRect(tx + 3, ty + cellH * 0.32, cellW - 6, 2);
+          ctx.fillRect(tx + 3, ty + cellH * 0.68, cellW - 6, 2);
+
+          if (r === 0) {
+            ctx.fillStyle = '#15803d';
+            ctx.fillRect(cx - 7, cy + 2, 14, 3);
+            ctx.fillStyle = '#ea580c';
+            ctx.beginPath();
+            ctx.ellipse(cx, cy, cellW * 0.34, cellH * 0.28, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#fb923c';
+            ctx.beginPath();
+            ctx.ellipse(cx, cy, cellW * 0.18, cellH * 0.28, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#2b1810';
+            ctx.lineWidth = 1.2;
+            ctx.stroke();
+            ctx.fillStyle = '#166534';
+            ctx.fillRect(cx - 1.5, cy - cellH * 0.34, 3, 4);
+          } else if (r === 1) {
+            ctx.fillStyle = '#f97316';
+            ctx.beginPath();
+            ctx.moveTo(cx - 4, cy);
+            ctx.lineTo(cx + 4, cy);
+            ctx.lineTo(cx, cy + 6);
+            ctx.closePath();
+            ctx.fill();
+            ctx.fillStyle = '#22c55e';
+            ctx.fillRect(cx - 4 + cropSway * 0.3, cy - 6, 3, 6);
+            ctx.fillRect(cx + 1 + cropSway * 0.3, cy - 7, 3, 7);
+          } else if (r === 2) {
+            ctx.fillStyle = '#15803d';
+            ctx.beginPath();
+            ctx.arc(cx, cy, cellW * 0.31, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#4ade80';
+            ctx.beginPath();
+            ctx.arc(cx - 1, cy - 1, cellW * 0.20, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#bbf7d0';
+            ctx.fillRect(cx - 3, cy - 3, 3, 2);
+          } else {
+            ctx.fillStyle = '#78350f';
+            ctx.fillRect(cx - 1.5, cy - 8, 3, 14);
+            ctx.fillStyle = '#16a34a';
+            ctx.beginPath();
+            ctx.arc(cx + cropSway * 0.25, cy - 2, cellW * 0.28, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#ef4444';
+            ctx.fillRect(cx - 4, cy - 4, 3, 3);
+            ctx.fillRect(cx + 2, cy - 1, 3, 3);
+          }
+        }
+      }
+
+      const scX = fx + fw - 14;
+      const scY = fy + 18;
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(scX - 1.5, scY, 3, 18);
+      ctx.fillRect(scX - 9, scY + 4, 18, 2.5);
+      ctx.fillStyle = '#2563eb';
+      ctx.fillRect(scX - 5, scY + 3, 10, 9);
+      ctx.fillStyle = '#fde68a';
+      ctx.beginPath();
+      ctx.arc(scX, scY - 1, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#eab308';
+      ctx.fillRect(scX - 8, scY - 4, 16, 2.5);
+      ctx.fillRect(scX - 4, scY - 7, 8, 3);
+
+      // Cabana de Telhado Vermelho
+      const hx = offsetX + 9.6 * s;
+      const hy = offsetY + 0.7 * s;
+      const hw = 4.4 * s;
+      const hh = 4.0 * s;
+
+      ctx.fillStyle = 'rgba(20, 10, 5, 0.35)';
+      ctx.fillRect(hx - 6, hy + hh - 8, hw + 12, 16);
+
+      ctx.fillStyle = '#d99b52';
+      ctx.fillRect(hx + s * 0.3, hy + s * 1.7, hw - s * 0.6, hh - s * 1.7);
+      ctx.strokeStyle = '#2b1810';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(hx + s * 0.3, hy + s * 1.7, hw - s * 0.6, hh - s * 1.7);
+
+      const roofPat = ctx.createPattern(textures.roof, 'repeat');
+      ctx.fillStyle = roofPat;
+      ctx.beginPath();
+      ctx.moveTo(hx - s * 0.1, hy + s * 1.85);
+      ctx.lineTo(hx + hw / 2, hy);
+      ctx.lineTo(hx + hw + s * 0.1, hy + s * 1.85);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#bae6fd';
+      ctx.fillRect(hx + hw / 2 - s * 0.32, hy + s * 1.95, s * 0.64, s * 0.55);
+      ctx.strokeRect(hx + hw / 2 - s * 0.32, hy + s * 1.95, s * 0.64, s * 0.55);
+
+      const doorX = hx + hw / 2 - s * 0.42;
+      const doorY = hy + hh - s * 1.15;
+      ctx.fillStyle = '#693317';
+      ctx.fillRect(doorX, doorY, s * 0.84, s * 1.15);
+      ctx.strokeRect(doorX, doorY, s * 0.84, s * 1.15);
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath();
+      ctx.arc(doorX + s * 0.66, doorY + s * 0.6, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      drawFloatingBubble(hx + hw / 2, hy - 8, '🏛️ Casa das Eras da IA', '#fde68a');
+
+      drawExteriorCuteProps(time);
+
+      // Fogueira e Poço
+      const fireX = offsetX + 7.2 * s;
+      const fireY = offsetY + 9.5 * s;
+      ctx.fillStyle = '#57534e';
+      ctx.beginPath();
+      ctx.arc(fireX, fireY, s * 0.28, 0, Math.PI * 2);
+      ctx.fill();
+      const flicker = Math.sin(time * 16) * 3;
+      ctx.fillStyle = '#f97316';
+      ctx.beginPath();
+      ctx.moveTo(fireX - 9, fireY + 4);
+      ctx.lineTo(fireX, fireY - 14 - flicker);
+      ctx.lineTo(fireX + 9, fireY + 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.moveTo(fireX - 5, fireY + 4);
+      ctx.lineTo(fireX, fireY - 8 - flicker * 0.6);
+      ctx.lineTo(fireX + 5, fireY + 4);
+      ctx.closePath();
+      ctx.fill();
+
+      const wellX = offsetX + 8.15 * s;
+      const wellY = offsetY + 8.35 * s;
+      ctx.fillStyle = '#78716c';
+      ctx.beginPath();
+      ctx.arc(wellX, wellY, s * 0.34, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#2b1810';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      ctx.fillStyle = '#0284c7';
+      ctx.beginPath();
+      ctx.arc(wellX, wellY, s * 0.20, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(wellX - s * 0.36, wellY - s * 0.42, 4, s * 0.42);
+      ctx.fillRect(wellX + s * 0.32, wellY - s * 0.42, 4, s * 0.42);
+      ctx.fillStyle = '#b91c1c';
+      ctx.fillRect(wellX - s * 0.40, wellY - s * 0.52, s * 0.80, s * 0.14);
+
+      const actors = [
+        ...EXTERIOR_TREES.map((tr) => ({
+          y: tr.y + 0.35,
+          fn: () => drawTree(tr.x, tr.y, time)
+        })),
+        {
+          y: EXTERIOR_NPC.y,
+          fn: () => {
+            drawStardewCharacter(EXTERIOR_NPC.x, EXTERIOR_NPC.y, 'down', time * 0.5, EXTERIOR_NPC, false, 0);
+            drawFloatingBubble(
+              offsetX + EXTERIOR_NPC.x * s,
+              offsetY + (EXTERIOR_NPC.y - 0.95) * s + Math.sin(time * 4) * 3,
+              EXTERIOR_NPC.completed ? '✅ Guia Gui' : '💬 Guia Gui',
+              '#fae2b8'
+            );
+          }
+        },
+        {
+          y: state.player.y,
+          fn: () => {
+            drawStardewCharacter(
+              state.player.x,
+              state.player.y,
+              state.player.dir,
+              state.player.moving ? state.player.frame : 0,
+              { hair: '#2b1810', outfit: 'overalls', shirt: '#2563eb', acc: '#facc15', eyeColor: '#1e3a8a' },
+              true,
+              state.player.z,
+              state.player.swimming
+            );
+            if (state.playerBubble.timer > 0) {
+              drawFloatingBubble(
+                offsetX + state.player.x * s,
+                offsetY + (state.player.y - 1.15 - state.player.z * 0.8) * s,
+                state.playerBubble.text,
+                '#fae2b8'
+              );
+            }
+          }
+        }
+      ];
+      actors.sort((a, b) => a.y - b.y);
+      actors.forEach((a) => a.fn());
+
+      state.leaves.forEach((lf) => {
+        const lx = offsetX + lf.x * s;
+        const ly = offsetY + lf.y * s + Math.sin(time * 3 + lf.phase) * 4;
+        ctx.fillStyle = lf.color;
+        ctx.beginPath();
+        ctx.ellipse(lx, ly, 4, 2.5, Math.sin(time * 2 + lf.phase), 0, Math.PI * 2);
+        ctx.fill();
+      });
+    }
+
+    function drawBookshelf(gx, gy, s) {
+      const x = offsetX + gx * s;
+      const y = offsetY + gy * s;
+      const w = s * 1.35;
+      const h = s * 1.15;
+
+      ctx.fillStyle = 'rgba(20, 10, 5, 0.35)';
+      ctx.fillRect(x + 3, y + h - 2, w, 6);
+
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(x, y, w, h);
+      ctx.strokeStyle = '#2b1810';
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(x, y, w, h);
+
+      const bookColors = ['#ef4444', '#3b82f6', '#22c55e', '#facc15', '#a855f7', '#f97316', '#06b6d4'];
+      for (let shelf = 0; shelf < 2; shelf++) {
+        const sy = y + 6 + shelf * (h * 0.46);
+        ctx.fillStyle = '#3f1d0b';
+        ctx.fillRect(x + 4, sy, w - 8, h * 0.36);
+
+        let bx = x + 6;
+        let idx = shelf * 3;
+        while (bx < x + w - 11) {
+          const bw = 5 + (idx % 3);
+          const bh = h * 0.30 - (idx % 2) * 3;
+          ctx.fillStyle = bookColors[idx % bookColors.length];
+          ctx.fillRect(bx, sy + (h * 0.36 - bh), bw, bh);
+          ctx.fillStyle = 'rgba(255,255,255,0.35)';
+          ctx.fillRect(bx + 1, sy + (h * 0.36 - bh) + 2, bw - 2, 2);
+          bx += bw + 1;
+          idx++;
+        }
+      }
+    }
+
+    function drawEraCenterpiece(roomId, pedX, pedY, s, time) {
+      const floatY = pedY - s * 0.44 + Math.sin(time * 3.2) * 3.5;
+
+      if (roomId === 1) {
+        ctx.fillStyle = '#d97706';
+        ctx.fillRect(pedX - s * 0.34, floatY - s * 0.14, s * 0.68, s * 0.28);
+        ctx.strokeStyle = '#2b1810';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(pedX - s * 0.34, floatY - s * 0.14, s * 0.68, s * 0.28);
+        ctx.fillStyle = '#fef3c7';
+        ctx.fillRect(pedX - s * 0.46, floatY - s * 0.06, s * 0.92, s * 0.12);
+        ctx.strokeRect(pedX - s * 0.46, floatY - s * 0.06, s * 0.92, s * 0.12);
+        const shift = Math.floor(time * 3) % 2;
+        for (let i = -2; i <= 2; i++) {
+          ctx.fillStyle = (i + shift) % 2 === 0 ? '#1d4ed8' : '#ef4444';
+          ctx.fillRect(pedX + i * s * 0.16 - 2, floatY - 2, 4, 4);
+        }
+        ctx.fillStyle = Math.sin(time * 5) > 0 ? '#fde047' : '#f59e0b';
+        ctx.beginPath();
+        ctx.arc(pedX, floatY - s * 0.24, s * 0.11, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      } else if (roomId === 2) {
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(pedX - s * 0.32, floatY - s * 0.32, s * 0.64, s * 0.52);
+        ctx.strokeStyle = '#2b1810';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(pedX - s * 0.32, floatY - s * 0.32, s * 0.64, s * 0.52);
+        [-0.14, 0.14].forEach((rx, idx) => {
+          const cx = pedX + rx * s;
+          const cy = floatY - s * 0.14;
+          ctx.fillStyle = '#e2e8f0';
+          ctx.beginPath();
+          ctx.arc(cx, cy, s * 0.11, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          const ang = time * (idx === 0 ? 4 : -4);
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.lineTo(cx + Math.cos(ang) * s * 0.09, cy + Math.sin(ang) * s * 0.09);
+          ctx.stroke();
+        });
+        ctx.fillStyle = Math.sin(time * 8) > 0 ? '#4ade80' : '#ef4444';
+        ctx.fillRect(pedX - s * 0.18, floatY + s * 0.06, 5, 5);
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(pedX + s * 0.10, floatY + s * 0.06, 5, 5);
+      } else if (roomId === 3) {
+        ctx.fillStyle = '#b45309';
+        ctx.fillRect(pedX - s * 0.36, floatY - s * 0.24, s * 0.72, s * 0.42);
+        ctx.strokeStyle = '#2b1810';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(pedX - s * 0.36, floatY - s * 0.24, s * 0.72, s * 0.42);
+        for (let k = 0; k < 5; k++) {
+          ctx.fillStyle = Math.sin(time * 6 + k) > 0 ? '#fde047' : '#78350f';
+          ctx.fillRect(pedX - s * 0.26 + k * s * 0.11, floatY - s * 0.14, 5, 8);
+        }
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.arc(pedX, floatY - s * 0.34, s * 0.12, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#f97316';
+        ctx.fillRect(pedX + s * 0.09, floatY - s * 0.35, 6, 4);
+      } else if (roomId === 4) {
+        ctx.fillStyle = '#1e3a8a';
+        ctx.fillRect(pedX - s * 0.26, floatY - s * 0.34, s * 0.36, s * 0.54);
+        ctx.strokeStyle = '#2b1810';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(pedX - s * 0.26, floatY - s * 0.34, s * 0.36, s * 0.54);
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(pedX - s * 0.18, floatY - s * 0.24, s * 0.20, 4);
+        ctx.fillRect(pedX - s * 0.18, floatY - s * 0.12, s * 0.20, 4);
+        ['#ef4444', '#22c55e', '#facc15'].forEach((col, bi) => {
+          ctx.fillStyle = col;
+          ctx.fillRect(pedX + s * 0.14, floatY + s * 0.06 - bi * 8, s * 0.26, 7);
+          ctx.strokeRect(pedX + s * 0.14, floatY + s * 0.06 - bi * 8, s * 0.26, 7);
+        });
+      } else if (roomId === 5) {
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2;
+        const nodes = [
+          [pedX - s * 0.24, floatY - s * 0.22],
+          [pedX + s * 0.24, floatY - s * 0.22],
+          [pedX - s * 0.24, floatY + s * 0.14],
+          [pedX + s * 0.24, floatY + s * 0.14]
+        ];
+        for (let i = 0; i < nodes.length; i++) {
+          for (let j = i + 1; j < nodes.length; j++) {
+            ctx.beginPath();
+            ctx.moveTo(nodes[i][0], nodes[i][1]);
+            ctx.lineTo(nodes[j][0], nodes[j][1]);
+            ctx.stroke();
+          }
+        }
+        nodes.forEach(([nx, ny], idx) => {
+          ctx.fillStyle = Math.sin(time * 5 + idx) > 0 ? '#38bdf8' : '#818cf8';
+          ctx.beginPath();
+          ctx.arc(nx, ny, 5.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#2b1810';
+          ctx.stroke();
+        });
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath();
+        ctx.arc(pedX, floatY - s * 0.04, s * 0.10, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#2b1810';
+        ctx.stroke();
+      } else if (roomId === 6) {
+        ctx.fillStyle = '#064e3b';
+        ctx.fillRect(pedX - s * 0.34, floatY - s * 0.28, s * 0.68, s * 0.46);
+        ctx.strokeStyle = '#2b1810';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(pedX - s * 0.34, floatY - s * 0.28, s * 0.68, s * 0.46);
+        for (let row = 0; row < 3; row++) {
+          ctx.fillStyle = row % 2 === 0 ? '#22c55e' : '#facc15';
+          ctx.fillRect(pedX - s * 0.24, floatY - s * 0.20 + row * 10, s * 0.48, 4);
+        }
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.ellipse(pedX, floatY - s * 0.36, s * 0.14, s * 0.09, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#f97316';
+        ctx.fillRect(pedX + s * 0.11, floatY - s * 0.38, 6, 4);
+      }
+    }
+
+    function drawInteriorRoom(time) {
+      const s = tileSize;
+      const w = ROOM_COLS * s;
+      const h = ROOM_ROWS * s;
+      const room = ROOMS[state.roomIndex];
+
+      // 1. Assoalho de madeira de carvalho
+      const woodPat = ctx.createPattern(textures.woodFloor, 'repeat');
+      ctx.fillStyle = woodPat;
+      ctx.fillRect(offsetX, offsetY, w, h);
+
+      // 2. Parede superior aconchegante com rodapé de madeira
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(offsetX, offsetY, w, s * 1.45);
+      ctx.fillStyle = '#92400e';
+      ctx.fillRect(offsetX, offsetY + s * 1.15, w, s * 0.30);
+      ctx.strokeStyle = '#2b1810';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(offsetX, offsetY, w, h);
+      ctx.beginPath();
+      ctx.moveTo(offsetX, offsetY + s * 1.45);
+      ctx.lineTo(offsetX + w, offsetY + s * 1.45);
+      ctx.stroke();
+
+      // Janelas com nuvens e paisagem externa + feixes de luz
+      [2.2, 9.2].forEach((wx, wIdx) => {
+        const x = offsetX + wx * s;
+        const y = offsetY + 0.28 * s;
+        const winW = s * 1.15;
+        const winH = s * 0.88;
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(x, y, winW, winH);
+        ctx.clip();
+
+        const skyGrad = ctx.createLinearGradient(x, y, x, y + winH);
+        skyGrad.addColorStop(0, '#38bdf8');
+        skyGrad.addColorStop(0.65, '#bae6fd');
+        skyGrad.addColorStop(1, '#e0f2fe');
+        ctx.fillStyle = skyGrad;
+        ctx.fillRect(x, y, winW, winH);
+
+        const cloudDrift = ((time * 7 + wIdx * 24) % (winW + 34)) - 17;
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+        ctx.beginPath();
+        ctx.arc(x + cloudDrift, y + winH * 0.26, 6, 0, Math.PI * 2);
+        ctx.arc(x + cloudDrift + 6, y + winH * 0.23, 7.5, 0, Math.PI * 2);
+        ctx.arc(x + cloudDrift + 12, y + winH * 0.27, 5.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        const cloudDrift2 = ((time * 4.5 + 32 + wIdx * 15) % (winW + 30)) - 15;
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+        ctx.beginPath();
+        ctx.arc(x + cloudDrift2, y + winH * 0.44, 4.5, 0, Math.PI * 2);
+        ctx.arc(x + cloudDrift2 + 5, y + winH * 0.42, 5.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#4ade80';
+        ctx.beginPath();
+        ctx.arc(x + winW * 0.25, y + winH * 0.92, winW * 0.45, Math.PI, 0);
+        ctx.fill();
+        ctx.fillStyle = '#22c55e';
+        ctx.beginPath();
+        ctx.arc(x + winW * 0.78, y + winH * 0.95, winW * 0.48, Math.PI, 0);
+        ctx.fill();
+
+        const outSway = Math.sin(time * 2.2 + wIdx) * 1.5;
+        ctx.fillStyle = '#15803d';
+        ctx.beginPath();
+        ctx.arc(x + winW * 0.22 + outSway, y + winH * 0.72, 8, 0, Math.PI * 2);
+        ctx.arc(x + winW * 0.76 - outSway, y + winH * 0.75, 9, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+
+        ctx.strokeStyle = '#2b1810';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(x, y, winW, winH);
+        ctx.fillStyle = '#5c2b0e';
+        ctx.fillRect(x + winW / 2 - 1.5, y, 3, winH);
+        ctx.fillRect(x, y + winH / 2 - 1.5, winW, 3);
+
+        ctx.fillStyle = '#92400e';
+        ctx.fillRect(x - 2, y + winH - 2, winW + 4, 6);
+        ctx.fillStyle = '#16a34a';
+        ctx.fillRect(x + 4, y + winH - 5, winW - 8, 4);
+        ctx.fillStyle = '#f43f5e';
+        ctx.fillRect(x + 8, y + winH - 7, 3, 3);
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(x + winW * 0.48, y + winH - 7, 3, 3);
+        ctx.fillStyle = '#f43f5e';
+        ctx.fillRect(x + winW - 12, y + winH - 7, 3, 3);
+
+        ctx.fillStyle = 'rgba(254, 249, 195, 0.14)';
+        ctx.beginPath();
+        ctx.moveTo(x, y + winH);
+        ctx.lineTo(x + winW, y + winH);
+        ctx.lineTo(x + winW + s * 0.7, y + s * 3.8);
+        ctx.lineTo(x + s * 0.5, y + s * 3.8);
+        ctx.closePath();
+        ctx.fill();
+      });
+
+      // Quadros decorativos
+      [3.85, 7.35].forEach((qx, idx) => {
+        const x = offsetX + qx * s;
+        const y = offsetY + 0.35 * s;
+        ctx.fillStyle = '#fde68a';
+        ctx.fillRect(x, y, s * 0.85, s * 0.72);
+        ctx.strokeStyle = '#2b1810';
+        ctx.lineWidth = 2.5;
+        ctx.strokeRect(x, y, s * 0.85, s * 0.72);
+        ctx.fillStyle = idx === 0 ? '#1d4ed8' : '#15803d';
+        ctx.fillRect(x + 4, y + 4, s * 0.85 - 8, s * 0.72 - 8);
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.arc(x + s * 0.42, y + s * 0.36, 5, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Estantes de livros
+      drawBookshelf(0.55, 1.35, s);
+      drawBookshelf(10.1, 1.35, s);
+
+      // Mesinha de estudo com livros e vela
+      const deskX = offsetX + 0.85 * s;
+      const deskY = offsetY + 4.85 * s;
+      ctx.fillStyle = '#92400e';
+      ctx.fillRect(deskX, deskY, s * 1.1, s * 0.7);
+      ctx.strokeStyle = '#2b1810';
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(deskX, deskY, s * 1.1, s * 0.7);
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(deskX + 8, deskY + 8, s * 0.45, 8);
+      ctx.fillStyle = '#2563eb';
+      ctx.fillRect(deskX + 10, deskY + 2, s * 0.42, 7);
+      ctx.fillStyle = '#fef3c7';
+      ctx.fillRect(deskX + s * 0.72, deskY + 6, 6, 12);
+      ctx.fillStyle = Math.sin(time * 14) > 0 ? '#facc15' : '#f97316';
+      ctx.beginPath();
+      ctx.arc(deskX + s * 0.72 + 3, deskY + 3, 4, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Tapete central da sala
+      ctx.fillStyle = room.carpetColor;
+      ctx.beginPath();
+      ctx.roundRect(offsetX + 3.0 * s, offsetY + 2.6 * s, 6.0 * s, 4.3 * s, 14);
+      ctx.fill();
+      ctx.strokeStyle = '#fde68a';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      // Porta de Saída (Topo) com batente, soleira, cadeado fechado (🔒) / aberto (🔓) e cores originais
+      const shake = state.doorShakeTimer > 0 ? Math.sin(time * 60) * 4 : 0;
+      const dx = offsetX + 5.35 * s + shake;
+      const dy = offsetY + 0.25 * s;
+      const dw = s * 1.3;
+      const dh = s * 1.2;
+
+      ctx.fillStyle = '#92400e';
+      ctx.fillRect(offsetX + 5.35 * s, offsetY + 1.45 * s, dw, s * 0.32);
+      ctx.strokeStyle = '#2b1810';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(offsetX + 5.35 * s, offsetY + 1.45 * s, dw, s * 0.32);
+
+      ctx.fillStyle = '#5c2b0e';
+      ctx.fillRect(dx - 4, dy - 4, dw + 8, dh + 4);
+      ctx.strokeStyle = '#2b1810';
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(dx - 4, dy - 4, dw + 8, dh + 4);
+
+      ctx.fillStyle = state.doorUnlocked ? '#15803d' : '#7f1d1d';
+      ctx.fillRect(dx, dy, dw, dh);
+      ctx.strokeStyle = '#2b1810';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(dx, dy, dw, dh);
+
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.18)';
+      ctx.fillRect(dx + dw * 0.14, dy + dh * 0.12, dw * 0.30, dh * 0.34);
+      ctx.fillRect(dx + dw * 0.56, dy + dh * 0.12, dw * 0.30, dh * 0.34);
+      ctx.fillRect(dx + dw * 0.14, dy + dh * 0.54, dw * 0.30, dh * 0.34);
+      ctx.fillRect(dx + dw * 0.56, dy + dh * 0.54, dw * 0.30, dh * 0.34);
+
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath();
+      ctx.arc(dx + dw * 0.85, dy + dh * 0.54, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#2b1810';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      const lockCx = dx + dw * 0.5;
+      const lockCy = dy + dh * 0.56;
+      if (!state.doorUnlocked) {
+        ctx.strokeStyle = '#2b1810';
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.arc(lockCx, lockCy - 7, 6.5, Math.PI, 0);
+        ctx.lineTo(lockCx + 6.5, lockCy - 1);
+        ctx.moveTo(lockCx - 6.5, lockCy - 7);
+        ctx.lineTo(lockCx - 6.5, lockCy - 1);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(lockCx, lockCy - 7, 6.5, Math.PI, 0);
+        ctx.lineTo(lockCx + 6.5, lockCy - 1);
+        ctx.moveTo(lockCx - 6.5, lockCy - 7);
+        ctx.lineTo(lockCx - 6.5, lockCy - 1);
+        ctx.stroke();
+      } else {
+        ctx.strokeStyle = '#2b1810';
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.arc(lockCx + 5, lockCy - 12, 6.5, Math.PI, 0);
+        ctx.lineTo(lockCx + 11.5, lockCy - 1);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(lockCx + 5, lockCy - 12, 6.5, Math.PI, 0);
+        ctx.lineTo(lockCx + 11.5, lockCy - 1);
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath();
+      ctx.roundRect(lockCx - 9, lockCy - 2, 18, 14, 3);
+      ctx.fill();
+      ctx.strokeStyle = '#2b1810';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.fillStyle = '#2b1810';
+      ctx.beginPath();
+      ctx.arc(lockCx, lockCy + 3.5, 2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillRect(lockCx - 1, lockCy + 4.5, 2, 4);
+
+      drawFloatingBubble(
+        dx + dw * 0.5,
+        dy - 8,
+        state.doorUnlocked ? '🔓 Liberada' : '🔒 Trancada',
+        state.doorUnlocked ? '#bbf7d0' : '#fecaca'
+      );
+
+      // Tapete de saída inferior
+      ctx.fillStyle = '#92400e';
+      ctx.fillRect(offsetX + 5.1 * s, offsetY + 8.35 * s, s * 1.8, s * 0.45);
+      ctx.strokeStyle = '#2b1810';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(offsetX + 5.1 * s, offsetY + 8.35 * s, s * 1.8, s * 0.45);
+      drawFloatingBubble(
+        offsetX + 6.0 * s,
+        offsetY + 8.2 * s,
+        room.id === 1 ? '🏡 Sair p/ Sítio' : `⬅ Voltar Sala ${room.id - 1}`,
+        '#fed7aa'
+      );
+
+      // Vasos de plantas e pufes
+      [1.1, 10.4].forEach((px) => {
+        const x = offsetX + px * s;
+        const y = offsetY + 7.2 * s;
+        ctx.fillStyle = '#b45309';
+        ctx.fillRect(x, y + s * 0.3, s * 0.5, s * 0.4);
+        ctx.fillStyle = '#16a34a';
+        ctx.beginPath();
+        ctx.arc(x + s * 0.25, y + s * 0.2, s * 0.32, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      [2.3, 9.2].forEach((cx) => {
+        const x = offsetX + cx * s;
+        const y = offsetY + 7.55 * s;
+        ctx.fillStyle = '#d97706';
+        ctx.beginPath();
+        ctx.ellipse(x, y, s * 0.32, s * 0.2, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#2b1810';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      });
+
+      drawRetroComputer2D(
+        offsetX + 9.85 * s,
+        offsetY + 4.85 * s,
+        s,
+        time,
+        room.id === 6 ? 'brasil' : 'code'
+      );
+
+      // Pedestal Central
+      const pedX = offsetX + 6.0 * s;
+      const pedY = offsetY + 4.6 * s;
+      ctx.fillStyle = 'rgba(20, 10, 5, 0.34)';
+      ctx.fillRect(pedX - s * 0.46 + 3, pedY + s * 0.32, s * 0.92, 8);
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(pedX - s * 0.46, pedY - s * 0.18, s * 0.92, s * 0.54);
+      ctx.fillStyle = '#b45309';
+      ctx.fillRect(pedX - s * 0.50, pedY - s * 0.24, s * 1.0, s * 0.12);
+      ctx.strokeStyle = '#2b1810';
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(pedX - s * 0.46, pedY - s * 0.18, s * 0.92, s * 0.54);
+      ctx.strokeRect(pedX - s * 0.50, pedY - s * 0.24, s * 1.0, s * 0.12);
+
+      drawEraCenterpiece(room.id, pedX, pedY, s, time);
+      drawFloatingBubble(pedX, pedY - s * 1.08, `✨ ${room.artifact}`, '#e0f2fe');
+
+      const actors = [
+        {
+          y: room.npc.y,
+          fn: () => {
+            drawStardewCharacter(room.npc.x, room.npc.y, 'down', time * 0.5, room.npc, false, 0);
+            drawFloatingBubble(
+              offsetX + room.npc.x * s,
+              offsetY + (room.npc.y - 0.95) * s + Math.sin(time * 4) * 3,
+              room.npc.completed ? `✅ ${room.npc.name}` : `💬 ${room.npc.name}`,
+              '#fae2b8'
+            );
+          }
+        },
+        {
+          y: state.player.y,
+          fn: () => {
+            drawStardewCharacter(
+              state.player.x,
+              state.player.y,
+              state.player.dir,
+              state.player.moving ? state.player.frame : 0,
+              { hair: '#2b1810', outfit: 'overalls', shirt: '#2563eb', acc: '#facc15', eyeColor: '#1e3a8a' },
+              true,
+              state.player.z,
+              false
+            );
+            if (state.playerBubble.timer > 0) {
+              drawFloatingBubble(
+                offsetX + state.player.x * s,
+                offsetY + (state.player.y - 1.15 - state.player.z * 0.8) * s,
+                state.playerBubble.text,
+                '#fae2b8'
+              );
+            }
+          }
+        }
+      ];
+      actors.sort((a, b) => a.y - b.y);
+      actors.forEach((a) => a.fn());
+
+      state.sparkles.forEach((sp) => {
+        ctx.fillStyle = sp.color;
+        ctx.fillRect(offsetX + sp.x * s, offsetY + sp.y * s, 5, 5);
+      });
+    }
+
+    function drawParkour(time) {
+      const s = tileSize;
+      const w = COLS * s;
+      const h = ROWS * s;
+
+      const riverGrad = ctx.createLinearGradient(offsetX, offsetY, offsetX + w, offsetY);
+      riverGrad.addColorStop(0, '#38bdf8');
+      riverGrad.addColorStop(0.18, '#0284c7');
+      riverGrad.addColorStop(0.5, '#0369a1');
+      riverGrad.addColorStop(0.82, '#0284c7');
+      riverGrad.addColorStop(1, '#38bdf8');
+      ctx.fillStyle = riverGrad;
+      ctx.fillRect(offsetX, offsetY, w, h);
+
+      ctx.strokeStyle = 'rgba(224, 242, 254, 0.52)';
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 12; i++) {
+        const wy = offsetY + ((time * 48 + i * 48) % h);
+        const wx = offsetX + 2.6 * s + ((i * 1.37) % (COLS - 5.5)) * s;
+        ctx.beginPath();
+        ctx.moveTo(wx, wy);
+        ctx.lineTo(wx + s * 0.55, wy + 10);
+        ctx.stroke();
+      }
+      for (let i = 0; i < 10; i++) {
+        const tw = Math.sin(time * 5 + i * 2.1);
+        if (tw > 0.2) {
+          const sx = offsetX + (2.7 + ((i * 1.9) % (COLS - 5.4))) * s;
+          const sy = offsetY + ((i * 1.3 + time * 0.4) % (ROWS - 1)) * s;
+          ctx.fillStyle = `rgba(255, 255, 255, ${tw * 0.85})`;
+          ctx.fillRect(sx - 3, sy, 7, 2);
+          ctx.fillRect(sx, sy - 3, 2, 7);
+        }
+      }
+
+      const grassPat = ctx.createPattern(textures.grass, 'repeat');
+      ctx.fillStyle = grassPat;
+      ctx.fillRect(offsetX, offsetY, 2.2 * s, h);
+      ctx.fillRect(offsetX + (COLS - 2.2) * s, offsetY, 2.2 * s, h);
+
+      ctx.fillStyle = '#d6b88d';
+      ctx.fillRect(offsetX + 2.15 * s, offsetY, 6, h);
+      ctx.fillRect(offsetX + (COLS - 2.25) * s, offsetY, 6, h);
+
+      const foamWave = Math.sin(time * 3.5) * 3;
+      ctx.strokeStyle = 'rgba(240, 249, 255, 0.8)';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(offsetX + 2.28 * s + foamWave, offsetY);
+      ctx.lineTo(offsetX + 2.28 * s + foamWave, offsetY + h);
+      ctx.moveTo(offsetX + (COLS - 2.32) * s - foamWave, offsetY);
+      ctx.lineTo(offsetX + (COLS - 2.32) * s - foamWave, offsetY + h);
+      ctx.stroke();
+
+      PARKOUR_TREES.forEach((tr) => drawTree(tr.x, tr.y, time));
+
+      const leftDoorX = offsetX + 0.35 * s;
+      const leftDoorY = offsetY + 4.85 * s;
+      ctx.fillStyle = '#57534e';
+      ctx.fillRect(leftDoorX, leftDoorY, s * 0.75, s * 1.3);
+      ctx.strokeStyle = '#2b1810';
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(leftDoorX, leftDoorY, s * 0.75, s * 1.3);
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(leftDoorX + 5, leftDoorY + 6, s * 0.75 - 10, s * 1.3 - 6);
+
+      const rightDoorX = offsetX + (COLS - 1.35) * s;
+      const rightDoorY = offsetY + 4.7 * s;
+      const portalW = s * 1.05;
+      const portalH = s * 1.55;
+
+      ctx.fillStyle = '#a8a29e';
+      ctx.fillRect(rightDoorX - s * 0.45, rightDoorY + s * 0.35, s * 0.45, s * 0.9);
+      ctx.strokeStyle = '#2b1810';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(rightDoorX - s * 0.45, rightDoorY + s * 0.35, s * 0.45, s * 0.9);
+
+      ctx.fillStyle = '#57534e';
+      ctx.beginPath();
+      ctx.roundRect(rightDoorX - 5, rightDoorY - 6, portalW + 10, portalH + 6, [14, 14, 2, 2]);
+      ctx.fill();
+      ctx.strokeStyle = '#2b1810';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      ctx.fillStyle = '#15803d';
+      ctx.beginPath();
+      ctx.roundRect(rightDoorX, rightDoorY, portalW, portalH, [10, 10, 0, 0]);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#166534';
+      ctx.fillRect(rightDoorX + portalW * 0.33, rightDoorY + 4, 2, portalH - 4);
+      ctx.fillRect(rightDoorX + portalW * 0.66, rightDoorY + 4, 2, portalH - 4);
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.arc(rightDoorX + portalW * 0.22, rightDoorY + portalH * 0.56, 4, 0, Math.PI * 2);
+      ctx.fill();
+
+      [rightDoorY - 4, rightDoorY + portalH - 6].forEach((ly) => {
+        ctx.fillStyle = 'rgba(253, 224, 71, 0.35)';
+        ctx.beginPath();
+        ctx.arc(rightDoorX - 8, ly, 9 + Math.sin(time * 8) * 2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(rightDoorX - 11, ly - 3, 6, 6);
+      });
+
+      drawFloatingBubble(rightDoorX + portalW / 2, rightDoorY - 16, `🚪 Entrar Era ${state.parkour.toIdx + 1}`, '#bbf7d0');
+
+      state.parkour.platforms.forEach((pl) => {
+        const px = offsetX + (pl.x - pl.w / 2) * s;
+        const py = offsetY + (pl.y - pl.h / 2) * s;
+        const pw = pl.w * s;
+        const ph = pl.h * s;
+
+        ctx.strokeStyle = 'rgba(224, 242, 254, 0.72)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(px - 4, py - 4, pw + 8, ph + 8, 12);
+        ctx.stroke();
+
+        if (pl.type === 'raft') {
+          ctx.fillStyle = '#92400e';
+          ctx.beginPath();
+          ctx.roundRect(px, py, pw, ph, 8);
+          ctx.fill();
+          ctx.strokeStyle = '#2b1810';
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+          ctx.fillStyle = '#b45309';
+          for (let k = 1; k <= 3; k++) {
+            ctx.fillRect(px + (pw * k) / 4 - 1, py + 3, 2, ph - 6);
+          }
+        } else {
+          ctx.fillStyle = '#78716c';
+          ctx.beginPath();
+          ctx.roundRect(px, py, pw, ph, 14);
+          ctx.fill();
+          ctx.strokeStyle = '#2b1810';
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+          ctx.fillStyle = '#a8a29e';
+          ctx.beginPath();
+          ctx.roundRect(px + 5, py + 4, pw - 10, ph - 10, 10);
+          ctx.fill();
+          ctx.fillStyle = '#4d7c0f';
+          ctx.fillRect(px + 8, py + 6, 10, 5);
+        }
+      });
+
+      state.parkour.crystals.forEach((cr) => {
+        if (cr.collected) return;
+        const cx = offsetX + cr.x * s;
+        const cy = offsetY + cr.y * s - 8 + Math.sin(time * 5) * 4;
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - 11);
+        ctx.lineTo(cx + 8, cy);
+        ctx.lineTo(cx, cy + 11);
+        ctx.lineTo(cx - 8, cy);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#2b1810';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      });
+
+      drawStardewCharacter(
+        state.player.x,
+        state.player.y,
+        state.player.dir,
+        state.player.moving ? state.player.frame : 0,
+        { hair: '#2b1810', outfit: 'overalls', shirt: '#2563eb', acc: '#facc15', eyeColor: '#1e3a8a' },
+        true,
+        state.player.z,
+        false
+      );
+      if (state.playerBubble.timer > 0) {
+        drawFloatingBubble(
+          offsetX + state.player.x * s,
+          offsetY + (state.player.y - 1.15 - state.player.z * 0.8) * s,
+          state.playerBubble.text,
+          '#fae2b8'
+        );
+      }
+    }
+
+    function restartGame() {
+      state.completedRooms = [false, false, false, false, false, false];
+      state.xp = 0;
+      EXTERIOR_NPC.completed = false;
+      ROOMS.forEach((r) => {
+        r.npc.completed = false;
+      });
+      document.getElementById('victory-modal').classList.add('hidden');
+      enterExterior(5.5, 8.5);
+      recordApi(0, 'REINICIOU_JORNADA', true, {});
+    }
+
+    // =========================================================================
+    // 10. LOOP PRINCIPAL DE ATUALIZAÇÃO E RENDERIZAÇÃO
+    // =========================================================================
+    let lastTime = performance.now();
+
+    function update(dt) {
+      if (state.screen === 'title') return;
+
+      if (state.playerBubble.timer > 0) state.playerBubble.timer -= dt;
+      if (state.doorShakeTimer > 0) state.doorShakeTimer -= dt;
+      if (state.duck.quackTimer > 0) state.duck.quackTimer -= dt;
+
+      if (state.dialogue.open && state.dialogue.shownChars < state.dialogue.fullText.length) {
+        state.dialogue.timer += dt;
+        const targetChars = Math.floor(state.dialogue.timer * 48);
+        if (targetChars > state.dialogue.shownChars) {
+          state.dialogue.shownChars = Math.min(state.dialogue.fullText.length, targetChars);
+          document.getElementById('dlg-text').textContent = state.dialogue.fullText.slice(0, state.dialogue.shownChars);
+          if (Math.floor(state.dialogue.shownChars / 4) > state.dialogue.blipCount) {
+            state.dialogue.blipCount++;
+            playBlip();
+          }
+        }
+      }
+
+      state.leaves.forEach((lf) => {
+        lf.x += lf.vx * dt;
+        lf.y += lf.vy * dt;
+        if (lf.x > COLS) lf.x = 0;
+        if (lf.y > ROWS) lf.y = 0;
+      });
+
+      state.sparkles.forEach((sp) => {
+        sp.x += sp.vx * dt;
+        sp.y += sp.vy * dt;
+        sp.life -= dt * 1.4;
+      });
+      state.sparkles = state.sparkles.filter((sp) => sp.life > 0);
+
+      if (state.screen === 'exterior') {
+        state.duck.x += state.duck.dir * 0.55 * dt;
+        if (state.duck.x > 13.5) {
+          state.duck.x = 13.5;
+          state.duck.dir = -1;
+        } else if (state.duck.x < 10.0) {
+          state.duck.x = 10.0;
+          state.duck.dir = 1;
+        }
+      }
+
+      if (state.screen === 'parkour') {
+        const nowSec = performance.now() * 0.001;
+        state.parkour.platforms.forEach((pl) => {
+          if (pl.amp > 0) {
+            const oldY = pl.y;
+            pl.y = pl.baseY + Math.sin(nowSec * pl.speed + pl.phase) * pl.amp;
+            const dy = pl.y - oldY;
+            if (
+              state.player.z <= 0.05 &&
+              Math.abs(state.player.x - pl.x) <= pl.w * 0.55 &&
+              Math.abs(state.player.y - pl.y) <= pl.h * 0.65
+            ) {
+              state.player.y += dy;
+            }
+          }
+        });
+      }
+
+      if (state.player.z > 0 || state.player.vz !== 0) {
+        state.player.z += state.player.vz * dt;
+        state.player.vz -= 16.5 * dt;
+        if (state.player.z <= 0) {
+          state.player.z = 0;
+          state.player.vz = 0;
+          state.player.coyote = 0.12;
+        }
+      } else if (state.player.coyote > 0) {
+        state.player.coyote -= dt;
+      }
+
+      if (!state.dialogue.open && document.getElementById('minigame-modal').classList.contains('hidden')) {
+        let vx = 0, vy = 0;
+        if (state.keys['KeyW'] || state.keys['ArrowUp'] || state.touch.up) vy -= 1;
+        if (state.keys['KeyS'] || state.keys['ArrowDown'] || state.touch.down) vy += 1;
+        if (state.keys['KeyA'] || state.keys['ArrowLeft'] || state.touch.left) vx -= 1;
+        if (state.keys['KeyD'] || state.keys['ArrowRight'] || state.touch.right) vx += 1;
+
+        if (vx !== 0 || vy !== 0) {
+          state.autoTarget = null;
+        } else if (state.autoTarget) {
+          const dx = state.autoTarget.x - state.player.x;
+          const dy = state.autoTarget.y - state.player.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist > 0.14) {
+            vx = dx / dist;
+            vy = dy / dist;
+          } else {
+            state.autoTarget = null;
+          }
+        }
+
+        if (vx !== 0 || vy !== 0) {
+          const len = Math.hypot(vx, vy);
+          vx /= len;
+          vy /= len;
+
+          if (Math.abs(vx) > Math.abs(vy)) state.player.dir = vx < 0 ? 'left' : 'right';
+          else state.player.dir = vy < 0 ? 'up' : 'down';
+
+          const speed = state.player.swimming ? 3.2 : 4.6;
+          const maxCols = state.screen === 'room' ? ROOM_COLS - 0.8 : COLS - 0.8;
+          const maxRows = state.screen === 'room' ? ROOM_ROWS - 0.5 : ROWS - 0.5;
+          const minCols = 0.8;
+          const minRows = state.screen === 'room' ? 1.5 : 1.2;
+
+          const candX = Math.max(minCols, Math.min(maxCols, state.player.x + vx * speed * dt));
+          const candY = Math.max(minRows, Math.min(maxRows, state.player.y + vy * speed * dt));
+
+          const canMoveTo = (tx, ty) => {
+            if (state.screen === 'exterior') {
+              for (let i = 0; i < EXTERIOR_TREES.length; i++) {
+                const tr = EXTERIOR_TREES[i];
+                if (Math.hypot(tx - tr.x, ty - (tr.y + 0.22)) <= 0.52) return false;
+              }
+              const inDoorMat = tx >= 11.35 && tx <= 12.25 && ty >= 4.45 && ty <= 4.95;
+              if (!inDoorMat && tx >= 9.75 && tx <= 13.85 && ty >= 1.15 && ty <= 4.72) return false;
+
+              if (Math.hypot(tx - EXTERIOR_NPC.x, ty - EXTERIOR_NPC.y) <= 0.85) return false;
+              if (Math.hypot(tx - 8.35, ty - 4.7) <= 0.72) return false;
+              if (Math.hypot(tx - 8.15, ty - 8.35) <= 0.52) return false;
+              if (Math.hypot(tx - 7.2, ty - 9.5) <= 0.45) return false;
+
+              if (state.player.z < 0.35) {
+                const inGate = tx >= 7.25 && tx <= 8.40 && ty >= 3.35 && ty <= 3.95;
+                const nearTopFence = tx >= 6.1 && tx <= 9.55 && Math.abs(ty - 0.45) <= 0.25;
+                const nearLeftFence = ty >= 0.4 && ty <= 3.85 && Math.abs(tx - 6.2) <= 0.25;
+                const nearRightFence = ty >= 0.4 && ty <= 3.85 && Math.abs(tx - 9.45) <= 0.25;
+                const nearBottomFence = !inGate && tx >= 6.1 && tx <= 9.55 && Math.abs(ty - 3.8) <= 0.25;
+                if (nearTopFence || nearLeftFence || nearRightFence || nearBottomFence) return false;
+              }
+              return true;
+            } else if (state.screen === 'parkour') {
+              for (let i = 0; i < PARKOUR_TREES.length; i++) {
+                const tr = PARKOUR_TREES[i];
+                if (Math.hypot(tx - tr.x, ty - (tr.y + 0.22)) <= 0.50) return false;
+              }
+              return true;
+            } else {
+              const room = ROOMS[state.roomIndex];
+              if (Math.hypot(tx - room.npc.x, ty - room.npc.y) <= 0.85) return false;
+              if (Math.hypot(tx - 9.85, ty - 4.85) <= 0.72) return false;
+              if (Math.hypot(tx - 6.0, ty - 4.6) <= 0.75) return false;
+              if (ty < 2.55 && (tx < 2.05 || tx > 9.95)) return false;
+              if (tx < 2.05 && ty > 4.6 && ty < 5.75) return false;
+              return true;
+            }
+          };
+
+          if (canMoveTo(candX, state.player.y)) state.player.x = candX;
+          if (canMoveTo(state.player.x, candY)) state.player.y = candY;
+
+          const wasSwimming = state.player.swimming;
+          const nowSwimming =
+            state.screen === 'exterior' &&
+            state.player.x >= 9.05 &&
+            state.player.x <= 15.05 &&
+            state.player.y >= 8.25 &&
+            state.player.y <= 10.65 &&
+            state.player.z <= 0.05;
+
+          state.player.swimming = nowSwimming;
+          if (!wasSwimming && nowSwimming) {
+            playSplashSound();
+            state.playerBubble = { text: '🏊 Tchibum! Nadando no lago!', timer: 2.3 };
+          }
+
+          if (state.screen === 'exterior') {
+            if (Math.hypot(candX - EXTERIOR_NPC.x, candY - EXTERIOR_NPC.y) <= 0.88) {
+              state.autoTarget = null;
+              openDialogue(EXTERIOR_NPC, 0);
+            }
+
+            if (nowSwimming && Math.hypot(state.player.x - state.duck.x, state.player.y - state.duck.y) <= 0.85 && state.duck.quackTimer <= 0) {
+              playQuackSound();
+              state.duck.quackTimer = 2.2;
+            }
+
+            if (state.player.x >= 11.35 && state.player.x <= 12.25 && state.player.y <= 4.66) {
+              playDoorOpenSound();
+              enterRoom(0);
+            }
+          } else if (state.screen === 'parkour') {
+            state.parkour.crystals.forEach((cr) => {
+              if (!cr.collected && Math.hypot(state.player.x - cr.x, state.player.y - cr.y) <= 0.85) {
+                cr.collected = true;
+                state.xp += 50;
+                playUnlockChime();
+                updateHud();
+                state.playerBubble = { text: '💎 +50 XP!', timer: 1.5 };
+              }
+            });
+            if (!state.parkour.entering && state.player.x >= COLS - 1.65) {
+              state.parkour.entering = true;
+              playDoorOpenSound();
+              enterRoom(state.parkour.toIdx);
+            }
+          } else if (state.screen === 'room') {
+            const room = ROOMS[state.roomIndex];
+            if (Math.hypot(candX - room.npc.x, candY - room.npc.y) <= 0.88) {
+              state.autoTarget = null;
+              openDialogue(room.npc, room.id);
+            }
+            if (state.player.x >= 5.2 && state.player.x <= 6.8 && state.player.y <= 1.75) {
+              state.autoTarget = null;
+              if (!state.doorUnlocked) {
+                playLockedDoorSound();
+                state.doorShakeTimer = 0.45;
+                state.player.y = 2.05;
+                state.playerBubble = { text: '🔒 Fale com o guardião primeiro!', timer: 2.2 };
+              } else {
+                playDoorOpenSound();
+                openMinigame(state.roomIndex);
+              }
+            }
+            if (state.player.x >= 5.1 && state.player.x <= 6.9 && state.player.y >= 8.42) {
+              playDoorOpenSound();
+              if (state.roomIndex === 0) enterExterior(11.0, 5.4);
+              else enterRoom(state.roomIndex - 1);
+            }
+          }
+
+          const prevStep = Math.floor(state.player.frame * 5.2);
+          state.player.moving = true;
+          state.player.frame += dt;
+          if (Math.floor(state.player.frame * 5.2) !== prevStep && state.player.z <= 0.02) {
+            if (state.player.swimming) {
+              playSwimStrokeSound();
+            } else {
+              playFootstep(getCurrentFootstepSurface());
+            }
+          }
+        } else {
+          state.player.moving = false;
+        }
+      } else {
+        state.player.moving = false;
+      }
+
+      if (state.screen === 'parkour' && state.player.z <= 0.02) {
+        const onLeftBank = state.player.x <= 2.25;
+        const onRightBank = state.player.x >= COLS - 2.25;
+        const onPlat = state.parkour.platforms.some(
+          (pl) => Math.abs(state.player.x - pl.x) <= pl.w * 0.56 && Math.abs(state.player.y - pl.y) <= pl.h * 0.58
+        );
+        if (!onLeftBank && !onRightBank && !onPlat) {
+          playSplashSound();
+          state.player.x = 1.4;
+          state.player.y = 5.5;
+          state.autoTarget = null;
+          state.playerBubble = { text: '💦 Ops! Tente pular sobre as pedras!', timer: 2.2 };
+        }
+      }
+    }
+
+    function gameLoop(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      const time = now * 0.001;
+
+      update(dt);
+
+      ctx.fillStyle = '#1f140d';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      if (state.screen === 'exterior' || state.screen === 'title') {
+        drawExterior(time);
+      } else if (state.screen === 'parkour') {
+        drawParkour(time);
+      } else if (state.screen === 'room') {
+        drawInteriorRoom(time);
+      }
+
+      requestAnimationFrame(gameLoop);
+    }
+
+    window.onload = function () {
+      buildProceduralTextures();
+      resizeCanvas();
+      requestAnimationFrame(gameLoop);
+    };
+  </script>
+</body>
+</html>
